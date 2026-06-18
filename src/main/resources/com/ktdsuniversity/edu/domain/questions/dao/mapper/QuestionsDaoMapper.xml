@@ -1,0 +1,204 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+    PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.ktdsuniversity.edu.domain.questions.dao.QuestionsDao">
+
+	<insert id="insertNewQuestion" parameterType="com.ktdsuniversity.edu.domain.questions.vo.request.QuestionsWriteVO">
+		<selectKey order="BEFORE"
+				   resultType="string"
+				   keyProperty="qnaId" >
+			SELECT 'QA-' || TO_CHAR(SYSDATE, 'YYYYMMDD-') || LPAD(SEQ_QNA_PK.NEXTVAL, 6, '0')
+			  FROM DUAL
+		</selectKey>
+		INSERT INTO B_TEAM.QUESTION (
+			    QNA_ID
+			  , QNA_STATE
+			  , QNA_CREATE_DATE
+			  , QNA_UPDATE_DATE
+			  , QNA_TITLE
+			  , QNA_CONTENT
+			  , QNA_NAME
+			  , QNA_COMPANY
+			  , QNA_ENVNAME
+			  , FILE_GROUP_ID
+			  , ENV_ID
+              , USR_PK_ID
+			) VALUES (
+			    #{qnaId}
+			  , 'N'
+			  , SYSDATE
+			  , NULL
+			  , #{qnaTitle}
+			  , #{qnaContent}
+			  , #{qnaName}
+			  , #{qnaCompany}
+			  , (SELECT ENV_NAME FROM ENVIRONMENT WHERE ENV_ID = #{envId})
+			  , #{fileGroupId}
+			  , #{envId}
+              , #{usrPkId}
+			)
+	</insert>
+    
+	<resultMap id="QuestionDetailMap" 
+	           type="com.ktdsuniversity.edu.domain.questions.vo.response.QuestionDetailVO"
+	           autoMapping="true"> 
+	    <id column="QNA_ID" property="qnaId" />
+	    <result column="REAL_QNA_NAME" property="qnaName" />
+	    <result column="REAL_QNA_COMPANY" property="qnaCompany" />
+	    <collection property="fileList" javaType="list" ofType="com.ktdsuniversity.edu.domain.file.vo.FileVO" autoMapping="true">
+	        <id column="FILE_ID" property="fileId" />  
+	        <id column="F_FILE_GROUP_ID" property="fileGroupId" /> 
+	    </collection>
+	</resultMap>
+
+	<select id="selectQuestionById" 
+	        parameterType="string" 
+	        resultMap="QuestionDetailMap">
+	    SELECT Q.QNA_ID
+	         , Q.QNA_STATE
+	         , Q.QNA_CREATE_DATE
+	         , Q.QNA_UPDATE_DATE
+	         , Q.QNA_TITLE
+	         , Q.QNA_CONTENT
+	         , Q.QNA_ENVNAME
+	         , Q.FILE_GROUP_ID
+	         , Q.ENV_ID
+	         , Q.USR_PK_ID
+	         , NVL(U.USR_NAME, Q.QNA_NAME) AS REAL_QNA_NAME
+	         , NVL(U.USR_COMPANY_NAME, Q.QNA_COMPANY) AS REAL_QNA_COMPANY
+             , U.USR_EMAIL
+	         , A.ADM_NAME
+	         , A.ADM_EMAIL
+	         , NVL(TO_CHAR(F.FILE_ID), 'NONE') AS FILE_ID
+	         , NVL(F.FILE_GROUP_ID, 'NONE') AS F_FILE_GROUP_ID
+	         , NVL(F.FILE_OBFUSCATE_NAME, 'NONE') AS FILE_OBFUSCATE_NAME
+	         , NVL(F.FILE_NAME, 'NONE') AS FILE_NAME
+	         , NVL(F.FILE_EXTENSION, 'NONE') AS FILE_EXTENSION
+	         , NVL(F.FILE_SIZE, 0) AS FILE_SIZE
+	         , NVL(F.FILE_PATH, 'NONE') AS FILE_PATH
+	      FROM B_TEAM.QUESTION Q
+	      LEFT OUTER JOIN B_TEAM."USER" U
+	        ON Q.USR_PK_ID = U.USR_PK_ID
+	      LEFT OUTER JOIN B_TEAM.ANSWER ANS
+	        ON Q.QNA_ID = ANS.QNA_ID AND ANS.TOP_ANS_ID IS NULL
+	      LEFT OUTER JOIN B_TEAM.ADMIN A
+	        ON ANS.ANS_NAME = A.ADM_NAME
+	      LEFT OUTER JOIN B_TEAM."FILE" F
+	        ON Q.FILE_GROUP_ID = F.FILE_GROUP_ID
+	     WHERE Q.QNA_ID = #{_parameter}
+	</select>
+
+	<update id="updateCompleteQuestionState"
+			parameterType="string">
+		UPDATE QUESTION
+		   SET QNA_STATE = 'Y'
+		     , QNA_UPDATE_DATE = SYSDATE
+		 WHERE QNA_ID = #{qnaId}
+	</update>
+	
+	<update id="updateWaitQuestionState"
+			parameterType="string">
+		UPDATE QUESTION
+		   SET QNA_STATE = 'N'
+		     , QNA_UPDATE_DATE = NULL
+		 WHERE QNA_ID = #{qnaId}
+	</update>
+	
+	<select id="selectQuestionsCount"
+        parameterType="com.ktdsuniversity.edu.domain.questions.vo.response.QuestionSearchVO"
+        resultType="int">
+
+    SELECT COUNT(*)
+      FROM B_TEAM.QUESTION
+     WHERE 1 = 1
+
+       <if test='envId != null and envId != ""'>
+       AND ENV_ID = #{envId}
+       </if>
+
+       <if test='qnaState != null and qnaState != ""'>
+       AND QNA_STATE = #{qnaState}
+       </if>
+
+       <if test='qnaName != null and qnaName != ""'>
+       AND QNA_NAME LIKE '%' || #{qnaName} || '%'
+       </if>
+
+       <if test='qnaTitle != null and qnaTitle != ""'>
+       AND QNA_TITLE LIKE '%' || #{qnaTitle} || '%'
+       </if>
+
+    </select>
+	
+	<select id="findQuestionsList" 
+	        parameterType="com.ktdsuniversity.edu.domain.questions.vo.response.QuestionSearchVO"
+	        resultType="com.ktdsuniversity.edu.domain.questions.vo.response.QuestionSearchVO">
+      SELECT QNA_ID,
+             QNA_STATE,
+             TO_CHAR(QNA_CREATE_DATE, 'YYYY-MM-DD HH24:MI') AS qnaCreateDateStr,
+             TO_CHAR(QNA_UPDATE_DATE, 'YYYY-MM-DD HH24:MI') AS qnaUpdateDateStr,
+             QNA_TITLE,
+             QNA_CONTENT,
+             QNA_NAME,
+             QNA_COMPANY,
+             QNA_ENVNAME,
+             FILE_GROUP_ID,
+             ENV_ID,
+             (SELECT A.ANS_NAME 
+                FROM ANSWER A
+               WHERE A.QNA_ID = Q.QNA_ID
+                 AND A.USR_PK_ID IS NULL
+               ORDER BY A.ADM_PK_ID DESC
+               FETCH FIRST 1 ROW ONLY) AS qnaManagerName,
+             TRUNC(NVL(QNA_UPDATE_DATE,SYSDATE)-QNA_CREATE_DATE) AS calculatedDate
+        FROM B_TEAM.QUESTION Q
+        WHERE 1=1
+         <if test='envId != null and envId != ""'>
+         AND ENV_ID = #{envId}
+         </if>
+         <if test='qnaState != null and qnaState != ""'>
+         AND QNA_STATE = #{qnaState}
+         </if>
+         <if test='qnaName != null and qnaName != ""'>
+         AND QNA_NAME LIKE '%' || #{qnaName}|| '%'
+         </if>
+         <if test='qnaTitle != null and qnaTitle != ""'>
+         AND QNA_TITLE LIKE '%' || #{qnaTitle}|| '%'
+         </if>
+       ORDER BY (CASE WHEN QNA_STATE = 'N' THEN 1 ELSE 2 END),calculatedDate DESC
+         
+      OFFSET #{startRow} ROWS
+       FETCH NEXT #{pageSize} ROWS ONLY
+    </select>
+	
+	<select id="findQuestionContent"
+            resultType="com.ktdsuniversity.edu.domain.questions.vo.response.QuestionContentVO"
+            parameterType="string">
+        SELECT QNA_CONTANT
+          FROM QUESTION
+         WHERE QNA_ID = #{_parameter}
+    </select>
+    
+    <select id="findQuestionUserInq"
+            resultType="com.ktdsuniversity.edu.domain.questions.vo.response.UserQuestionInqVO"
+            parameterType="string">
+       SELECT QNA_ID
+            , QNA_ENVNAME
+            , QNA_TITLE
+            , QNA_STATE
+            , TO_CHAR(QNA_CREATE_DATE, 'YYYY-MM-DD') AS qnaCreateDate
+            , TO_CHAR(QNA_UPDATE_DATE, 'YYYY-MM-DD') AS qnaUpdateDate
+            , (SELECT COUNT(A.ANS_ID) FROM B_TEAM.ANSWER A WHERE A.QNA_ID = Q.QNA_ID) AS ANSWER_COUNT
+         FROM B_TEAM.QUESTION Q
+        WHERE USR_PK_ID = #{_parameter}
+    </select>
+    
+    <delete id="deleteOneQuestion" parameterType="string">
+        DELETE 
+          FROM QUESTION
+         WHERE QNA_ID = #{qnaId}
+    </delete>
+
+</mapper>

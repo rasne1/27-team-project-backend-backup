@@ -1,0 +1,50 @@
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ktdsuniversity.edu.domain.skill.dao.SkillDao">
+
+    <select id="selectSkillByKeyword"
+            parameterType="string"
+            resultType="com.ktdsuniversity.edu.domain.skill.vo.SkillVO">
+        SELECT SKILL_ID
+             , SKILL_NAME
+             , ENV_SKILL_CATEGORY
+          FROM SKILL
+         WHERE UPPER(SKILL_NAME) LIKE UPPER('%' || #{parameter} || '%')
+    </select>
+
+    <insert id="insertNewSkill"
+            parameterType="com.ktdsuniversity.edu.domain.skill.vo.SkillVO">
+        <selectKey order="BEFORE"
+                   resultType="string"
+                   keyProperty="skillId">
+            SELECT 'SK-' || TO_CHAR(SYSDATE, 'YYYYMMDD-') || LPAD(SEQ_SKILL_PK.NEXTVAL, 6, '0')
+              FROM DUAL
+        </selectKey>
+        INSERT INTO SKILL
+        ( SKILL_ID
+        , SKILL_NAME
+        , ENV_SKILL_CATEGORY)
+        VALUES
+        ( #{skillId}
+        , #{skillName}
+        , #{envSkillCategory})
+    </insert>
+
+    <select id="selectSkillBySkillId"
+            parameterType="string"
+            resultType="com.ktdsuniversity.edu.domain.skill.vo.SkillVO">
+        SELECT SKILL_ID
+             , SKILL_NAME
+             , ENV_SKILL_CATEGORY
+          FROM SKILL
+         WHERE SKILL_ID = #{parameter}
+    </select>
+
+    <select id="selectSkillBySkillName"
+            parameterType="string"
+            resultType="string">
+        SELECT SKILL_ID
+          FROM SKILL
+         WHERE SKILL_NAME = #{parameter}
+    </select>
+
+</mapper>

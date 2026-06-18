@@ -1,0 +1,224 @@
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ktdsuniversity.edu.domain.course.dao.CourseDao">
+
+    <resultMap id="CourseResponseMap"
+               type="com.ktdsuniversity.edu.domain.course.vo.response.CourseResponseDTO"
+               autoMapping="true">
+        <id property="courseId" column="COURSE_ID"/>
+        <result property="rnum" column="RNUM"/>
+
+        <association property="envCourseLevel"
+                     javaType="com.ktdsuniversity.edu.domain.environment.vo.EnvironmentVO"
+                     autoMapping="true">
+            <id property="envId" column="ENV_COURSE_LEVEL"/>
+        </association>
+
+        <association property="createId"
+                     javaType="com.ktdsuniversity.edu.domain.admin.vo.AdminVO"
+                     autoMapping="true">
+            <id property="admPkId" column="CREATE_ID"/>
+        </association>
+
+        <association property="modifyId"
+                     javaType="com.ktdsuniversity.edu.domain.admin.vo.AdminVO"
+                     autoMapping="true">
+            <id property="admPkId" column="MODIFY_ID"/>
+        </association>
+
+        <collection property="skillList"
+                    ofType="com.ktdsuniversity.edu.domain.skill.vo.response.SkillResponseDTO"
+                    autoMapping="true">
+            <id property="skillId" column="SKILL_ID"/>
+        </collection>
+    </resultMap>
+
+    <select id="selectAllCourse"
+            parameterType="com.ktdsuniversity.edu.domain.course.vo.request.CourseSearchDTO"
+            resultMap="CourseResponseMap">
+        SELECT CR.RNUM
+             , CR.COURSE_ID
+             , CR.COURSE_TITLE
+             , CR.COURSE_DESCRIPTION
+             , CR.COURSE_TIME
+             , CR.COURSE_START_DATE
+             , CR.COURSE_END_DATE
+             , CR.CREATE_DATE
+             , CR.MODIFY_DATE
+             , CR.ENV_COURSE_LEVEL
+             , E.ENV_NAME
+             , S.SKILL_ID
+             , S.SKILL_NAME
+          FROM (<include refid="Common.pagination_header"/>
+                SELECT C.COURSE_ID
+                     , C.COURSE_TITLE
+                     , C.COURSE_DESCRIPTION
+                     , C.COURSE_TIME
+                     , C.COURSE_START_DATE
+                     , C.COURSE_END_DATE
+                     , C.CREATE_DATE
+                     , C.MODIFY_DATE
+                     , C.ENV_COURSE_LEVEL
+                  FROM COURSE C
+                  <where>
+                      <if test="courseId != null and courseId != ''">
+                          AND C.COURSE_ID LIKE '%' || #{courseId} || '%'
+                      </if>
+                      <if test="courseTitle != null and courseTitle != ''">
+                          AND C.COURSE_TITLE LIKE '%' || #{courseTitle} || '%'
+                      </if>
+                      <if test="courseStartDate != null and courseStartDate != ''">
+                          AND C.COURSE_START_DATE >= TO_DATE(#{courseStartDate}, 'YYYY-MM-DD')
+                      </if>
+                      <if test="courseEndDate != null and courseEndDate != ''">
+                          AND C.COURSE_END_DATE <![CDATA[ < ]]> TO_DATE(#{courseEndDate}, 'YYYY-MM-DD') + 1
+                      </if>
+                      <if test="createStartDate != null and createStartDate != ''">
+                          AND C.CREATE_DATE >= TO_DATE(#{createStartDate}, 'YYYY-MM-DD')
+                      </if>
+                      <if test="createEndDate != null and createEndDate != ''">
+                          AND C.CREATE_DATE <![CDATA[ < ]]> TO_DATE(#{createEndDate}, 'YYYY-MM-DD') + 1
+                      </if>
+                  </where>
+                  ORDER BY C.COURSE_START_DATE DESC
+                <include refid="Common.pagination_footer"/>) CR
+          LEFT OUTER JOIN COURSE_SKILL CS
+            ON CR.COURSE_ID = CS.COURSE_ID
+          LEFT OUTER JOIN SKILL S
+            ON CS.SKILL_ID = S.SKILL_ID
+         INNER JOIN ENVIRONMENT E
+            ON CR.ENV_COURSE_LEVEL = E.ENV_ID
+         ORDER BY CR.RNUM
+    </select>
+
+    <select id="selectAllCourseForAi"
+            resultMap="CourseResponseMap">
+        SELECT C.COURSE_ID
+             , C.COURSE_TITLE
+             , C.COURSE_DESCRIPTION
+             , E.ENV_ID  AS ENV_COURSE_LEVEL
+             , E.ENV_NAME
+             , S.SKILL_ID
+             , S.SKILL_NAME
+          FROM COURSE C
+          LEFT JOIN COURSE_SKILL CS
+            ON C.COURSE_ID = CS.COURSE_ID
+          LEFT JOIN SKILL S
+            ON CS.SKILL_ID = S.SKILL_ID
+          LEFT JOIN ENVIRONMENT E
+            ON C.ENV_COURSE_LEVEL = E.ENV_ID
+         ORDER BY C.COURSE_START_DATE DESC
+    </select>
+
+    <select id="selectCourseByCourseId"
+            parameterType="string"
+            resultMap="CourseResponseMap">
+        SELECT C.COURSE_ID
+             , C.COURSE_TITLE
+             , C.COURSE_DESCRIPTION
+             , C.COURSE_TIME
+             , C.COURSE_START_DATE
+             , C.COURSE_END_DATE
+             , E.ENV_ID AS ENV_COURSE_LEVEL
+             , E.ENV_NAME
+             , C.CREATE_DATE
+             , C.MODIFY_DATE
+             , S.SKILL_ID
+             , S.SKILL_NAME
+             , CS.COURSE_SKILL_ID
+             , A.ADM_PK_ID AS CREATE_ID
+             , A.ADM_NAME
+             , A2.ADM_PK_ID AS MODIFY_ID
+             , A2.ADM_NAME
+          FROM COURSE C
+          LEFT OUTER JOIN COURSE_SKILL CS
+            ON C.COURSE_ID = CS.COURSE_ID
+          LEFT OUTER JOIN SKILL S
+            ON CS.SKILL_ID = S.SKILL_ID
+         INNER JOIN ENVIRONMENT E
+            ON C.ENV_COURSE_LEVEL = E.ENV_ID
+         INNER JOIN ADMIN A
+            ON C.CREATE_ID = A.ADM_PK_ID
+          LEFT OUTER JOIN ADMIN A2
+            ON C.MODIFY_ID = A2.ADM_PK_ID
+         WHERE C.COURSE_ID = #{parameter}
+    </select>
+
+    <insert id="insertNewCourse"
+            parameterType="com.ktdsuniversity.edu.domain.course.vo.request.CourseRequestDTO">
+        <selectKey order="BEFORE"
+                   resultType="string"
+                   keyProperty="courseId">
+            SELECT 'CR-' || TO_CHAR(SYSDATE, 'YYYYMMDD-') || LPAD(SEQ_COURSE_PK.NEXTVAL, 6, '0')
+            FROM DUAL
+        </selectKey>
+        INSERT INTO COURSE
+        ( COURSE_ID
+        , COURSE_TITLE
+        , COURSE_DESCRIPTION
+        , ENV_COURSE_LEVEL
+        , COURSE_TIME
+        , COURSE_START_DATE
+        , COURSE_END_DATE
+        , CREATE_ID
+        , CREATE_DATE)
+        VALUES
+        ( #{courseId}
+        , #{courseTitle}
+        , #{courseDescription}
+        , #{envCourseLevel}
+        , #{courseTime}
+        , #{courseStartDate}
+        , #{courseEndDate}
+        , #{createId}
+        , SYSDATE)
+    </insert>
+
+    <select id="selectCourseCount"
+            parameterType="com.ktdsuniversity.edu.domain.course.vo.request.CourseSearchDTO"
+            resultType="_int">
+        SELECT COUNT(COURSE_ID)
+          FROM COURSE
+        <where>
+            <if test="courseId != null and courseId != ''">
+                AND COURSE_ID LIKE '%' || #{courseId} || '%'
+            </if>
+            <if test="courseTitle != null and courseTitle != ''">
+                AND COURSE_TITLE LIKE '%' || #{courseTitle} || '%'
+            </if>
+            <if test="courseStartDate != null and courseStartDate != ''">
+                AND COURSE_START_DATE >= TO_DATE(#{courseStartDate}, 'YYYY-MM-DD')
+            </if>
+            <if test="courseEndDate != null and courseEndDate != ''">
+                AND COURSE_END_DATE <![CDATA[ < ]]> TO_DATE(#{courseEndDate}, 'YYYY-MM-DD') + 1
+            </if>
+            <if test="createStartDate != null and createStartDate != ''">
+                AND CREATE_DATE >= TO_DATE(#{createStartDate}, 'YYYY-MM-DD')
+            </if>
+            <if test="createEndDate != null and createEndDate != ''">
+                AND CREATE_DATE <![CDATA[ < ]]> TO_DATE(#{createEndDate}, 'YYYY-MM-DD') + 1
+            </if>
+        </where>
+    </select>
+
+    <update id="updateCourseByCourseId"
+            parameterType="com.ktdsuniversity.edu.domain.course.vo.request.CourseRequestDTO">
+        UPDATE COURSE
+           SET COURSE_TITLE = #{courseTitle}
+             , COURSE_DESCRIPTION = #{courseDescription}
+             , ENV_COURSE_LEVEL = #{envCourseLevel}
+             , COURSE_TIME = #{courseTime}
+             , COURSE_START_DATE = #{courseStartDate}
+             , COURSE_END_DATE = #{courseEndDate}
+             , MODIFY_ID = #{modifyId}
+             , MODIFY_DATE = SYSDATE
+         WHERE COURSE_ID = #{courseId}
+    </update>
+
+    <delete id="deleteCourseByCourseId"
+            parameterType="string">
+        DELETE
+          FROM COURSE
+         WHERE COURSE_ID = #{parameter}
+    </delete>
+
+</mapper>

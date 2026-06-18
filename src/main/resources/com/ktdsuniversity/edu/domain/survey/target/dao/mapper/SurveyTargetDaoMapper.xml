@@ -1,0 +1,165 @@
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ktdsuniversity.edu.domain.survey.target.dao.TargetDao">
+
+	<sql id="targetSurveySearchCondition">
+	
+	     WHERE ST.USR_ID = #{usrId}
+	       AND SI.SV_STATUS = #{svStatus}
+	       AND TRUNC(SYSDATE) BETWEEN TRUNC(SI.SV_START_DATE) AND TRUNC(SI.SV_END_DATE)
+	
+	    <!-- 참여 상태 검색: N, I, Y, C -->
+	    <if test="trgtYn != null and trgtYn != ''">
+	       AND ST.TRGT_YN = #{trgtYn}
+	    </if>
+	
+	    <!-- 설문 제목 검색 -->
+	    <if test="keyword != null and keyword != ''">
+	       AND SI.SV_TITLE LIKE '%' || #{keyword} || '%'
+	    </if>
+	
+	    <!-- 검색 시작일: 검색 기간과 설문 기간이 겹치는 경우 -->
+	    <if test="startDate != null and startDate != ''">
+	       AND TRUNC(SI.SV_END_DATE) <![CDATA[ >= ]]> TO_DATE(#{startDate}, 'YYYY-MM-DD')
+	    </if>
+	
+	    <!-- 검색 종료일: 검색 기간과 설문 기간이 겹치는 경우 -->
+	    <if test="endDate != null and endDate != ''">
+	       AND TRUNC(SI.SV_START_DATE) <![CDATA[ <= ]]> TO_DATE(#{endDate}, 'YYYY-MM-DD')
+	    </if>
+	
+	</sql>
+	
+    <select id="selectMemberSurveyListCount" 
+             parameterType="com.ktdsuniversity.edu.domain.survey.target.vo.request.SearchSurveyVO" 
+             resultType="_int">
+        SELECT COUNT(*)
+          FROM SURVEY_TARGET ST
+         INNER JOIN SURVEY_INFO SI
+            ON ST.SV_ID = SI.SV_ID
+
+        <include refid="targetSurveySearchCondition" />
+    </select>
+    
+    <select id="selectMemberSurveyList" parameterType="com.ktdsuniversity.edu.domain.survey.target.vo.request.SearchSurveyVO" resultType="com.ktdsuniversity.edu.domain.survey.target.vo.response.TargetSurveyListVO">
+        <include refid="Common.pagination_header" />
+
+         SELECT ST.TRGT_ID AS trgtId
+              , ST.TRGT_YN AS trgtYn
+              , ST.SV_ID AS svId
+              , ST.USR_ID AS usrId
+              , SI.SV_TITLE AS svTitle
+              , SI.SV_STATUS AS svStatus
+              , TO_CHAR(SI.SV_START_DATE, 'YYYY-MM-DD') AS svStartDate
+              , TO_CHAR(SI.SV_END_DATE, 'YYYY-MM-DD') AS svEndDate
+              , SI.SV_EXPECTED_COMPLETION_TIME AS svExpectedCompletionTime
+           FROM SURVEY_TARGET ST
+          INNER JOIN SURVEY_INFO SI
+             ON ST.SV_ID = SI.SV_ID
+
+          <include refid="targetSurveySearchCondition" />
+          ORDER BY SI.SV_END_DATE
+        <include refid="Common.pagination_footer" />
+    </select>
+    
+    <select id="countSurveyTarget" parameterType="com.ktdsuniversity.edu.domain.survey.target.vo.TargetVO" resultType="_int">
+	    SELECT COUNT(*)
+	      FROM SURVEY_TARGET
+	     WHERE SV_ID = #{svId}
+	       AND USR_ID = #{usrId}
+    </select>
+    
+    <select id="selectSurveyTarget" parameterType="com.ktdsuniversity.edu.domain.survey.target.vo.TargetVO" resultType="com.ktdsuniversity.edu.domain.survey.target.vo.TargetVO">
+	    SELECT TRGT_ID AS trgtId
+	         , TRGT_YN AS trgtYn
+	         , SV_ID AS svId
+	         , USR_ID AS usrId
+	      FROM SURVEY_TARGET
+	     WHERE SV_ID = #{svId}
+	       AND USR_ID = #{usrId}
+    </select>
+    
+    <update id="updateTargetYn" parameterType="com.ktdsuniversity.edu.domain.survey.target.vo.TargetVO">
+	    UPDATE SURVEY_TARGET
+	       SET TRGT_YN = #{trgtYn}
+	     WHERE SV_ID = #{svId}
+	       AND USR_ID = #{usrId}
+    </update>
+    
+    <select id="selectSurveyResponseResult"
+        resultType="com.ktdsuniversity.edu.domain.survey.target.vo.response.SurveyResponseResultRowVO"
+        parameterType="com.ktdsuniversity.edu.domain.survey.target.vo.response.SurveyResponseResultRowVO">
+    SELECT SI.SV_ID,
+           SI.SV_TITLE,
+           SI.SV_SUB_TITLE,
+           SI.SV_OVERVIEW,
+           TO_CHAR(SI.SV_START_DATE, 'YYYY-MM-DD') AS SV_START_DATE,
+           TO_CHAR(SI.SV_END_DATE, 'YYYY-MM-DD') AS SV_END_DATE,
+           ST.TRGT_ID,
+           ST.USR_ID,
+           SS.SBMT_ID,
+           TO_CHAR(SS.SBMT_DATE, 'YYYY-MM-DD') AS SBMT_DATE,
+           SP.PT_ID,
+           SP.PT_TITLE,
+           SP.PT_ORDER,
+           SQ.QST_ID,
+           SQ.QST_ORDER,
+           SQ.QST_CONTENT,
+           SQ.QST_REQUIRED,
+           SQ.ENV_ID AS QST_TYPE_ENV_ID,
+           SA.ANSW_ID,
+           SA.ANSW_TEXT,
+           SO.OPT_ID,
+           SO.OPT_CONTENT,
+           SO.OPT_ORDER,
+           SAO.ANOP_ID,
+           SAO.OPT_ID AS SELECTED_OPT_ID
+      FROM SURVEY_INFO SI
+      JOIN SURVEY_TARGET ST
+        ON ST.SV_ID = SI.SV_ID
+ LEFT JOIN SURVEY_SUBMIT SS
+        ON SS.SV_ID = SI.SV_ID
+       AND SS.TRGT_ID = ST.TRGT_ID
+      JOIN SURVEY_PART SP
+        ON SP.SV_ID = SI.SV_ID
+      JOIN SURVEY_QUESTION SQ
+        ON SQ.PT_ID = SP.PT_ID
+ LEFT JOIN SURVEY_ANSWER SA
+        ON SA.SBMT_ID = SS.SBMT_ID
+       AND SA.QST_ID = SQ.QST_ID
+ LEFT JOIN SURVEY_OPTION SO
+        ON SO.QST_ID = SQ.QST_ID
+ LEFT JOIN SURVEY_ANSWER_OPTION SAO
+        ON SAO.ANSW_ID = SA.ANSW_ID
+       AND SAO.OPT_ID = SO.OPT_ID
+     WHERE SI.SV_ID = #{svId}
+       AND ST.USR_ID = #{usrId}
+     ORDER BY SP.PT_ORDER, SQ.QST_ORDER, SO.OPT_ORDER
+</select>
+
+    <insert id="insertSurveyTargets" parameterType="com.ktdsuniversity.edu.domain.survey.target.vo.request.SurveyTargetRequestVO">
+    INSERT INTO SURVEY_TARGET (
+        TRGT_ID
+      , TRGT_YN
+      , SV_ID
+      , USR_ID
+      , USR_PK_ID
+    )
+    SELECT 
+        'TG-' || TO_CHAR(SYSDATE, 'YYYYMMDD-') || LPAD(SEQ_USR_PK.NEXTVAL, 6, '0')
+      , 'N'
+      , A.SV_ID
+      , A.USR_ID
+      , A.USR_PK_ID
+    FROM (
+        <foreach collection="targetUsers" item="user" separator=" UNION ALL ">
+            SELECT 
+                #{svId} AS SV_ID
+              , #{user.usrId} AS USR_ID
+              , #{user.usrPkId} AS USR_PK_ID
+            FROM DUAL
+        </foreach>
+    ) A
+</insert>
+</mapper>

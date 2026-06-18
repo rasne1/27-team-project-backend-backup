@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.ktdsuniversity.edu.domain.environment.dao.EnvironmentDao">
+		<!-- 상위 그룹 조회 -->
+	<select id="selectParentList"
+		resultType="com.ktdsuniversity.edu.domain.environment.vo.EnvironmentVO">
+
+		SELECT ENV_ID
+		     , ENV_NAME
+		     , ENV_PARENT_ID
+		     , USR_CREATE_ID
+		     , TO_CHAR(ENV_CREATE_DATE,'YYYY-MM-DD HH24:MI:SS') AS ENV_CREATE_DATE
+		     , USR_MODIFY_ID
+		     , TO_CHAR(ENV_MODIFY_DATE,'YYYY-MM-DD HH24:MI:SS') AS ENV_MODIFY_DATE
+		     , ENV_ORDER
+		     , ENV_LOGIC_NAME
+		  FROM ENVIRONMENT
+		 WHERE ENV_PARENT_ID IS NULL
+		 ORDER BY ENV_ORDER ASC
+
+	</select>
+
+	<!-- 하위 그룹 조회 -->
+	<select id="selectChildList"
+		resultType="com.ktdsuniversity.edu.domain.environment.vo.EnvironmentVO">
+
+		SELECT ENV_ID
+		     , ENV_NAME
+		     , ENV_PARENT_ID
+		     , USR_CREATE_ID
+		     , TO_CHAR(ENV_CREATE_DATE,'YYYY-MM-DD HH24:MI:SS') AS ENV_CREATE_DATE
+		     , USR_MODIFY_ID
+		     , TO_CHAR(ENV_MODIFY_DATE,'YYYY-MM-DD HH24:MI:SS') AS ENV_MODIFY_DATE
+		     , ENV_ORDER
+		     , ENV_LOGIC_NAME
+		  FROM ENVIRONMENT
+		 WHERE ENV_PARENT_ID = #{envParentId}
+		 ORDER BY ENV_ORDER ASC
+              
+	</select>
+	
+	<!-- 특정 하위 분류 조회 -->
+    <select id="selectEnvironmentById"
+        resultType="com.ktdsuniversity.edu.domain.environment.vo.EnvironmentVO">
+
+	    SELECT c.ENV_ID
+	         , c.ENV_NAME
+	         , c.ENV_PARENT_ID
+	         , p.ENV_NAME AS PARENT_NAME
+	         , c.USR_CREATE_ID
+	         , TO_CHAR(c.ENV_CREATE_DATE,'YYYY-MM-DD HH24:MI:SS') AS ENV_CREATE_DATE
+	         , c.USR_MODIFY_ID
+	         , TO_CHAR(c.ENV_MODIFY_DATE,'YYYY-MM-DD HH24:MI:SS') AS ENV_MODIFY_DATE
+	         , c.ENV_ORDER
+	         , c.ENV_LOGIC_NAME
+	      FROM ENVIRONMENT c
+	      LEFT JOIN ENVIRONMENT p
+	        ON c.ENV_PARENT_ID = p.ENV_ID
+	     WHERE c.ENV_ID = #{envId}
+
+    </select>
+	
+	<!-- 환경 변수 추가 -->
+	
+	<insert id="insertEnvironment" 
+			parameterType="com.ktdsuniversity.edu.domain.environment.vo.EnvironmentVO">
+
+	    INSERT INTO ENVIRONMENT
+	     (ENV_ID
+	    , ENV_NAME
+	    , ENV_PARENT_ID
+	    , USR_CREATE_ID
+	    , ENV_CREATE_DATE
+	    , ENV_ORDER
+	    , ENV_LOGIC_NAME)
+	    VALUES
+	     (#{envId}
+	    , #{envName}
+	    , #{envParentId}
+	    , #{usrCreateId}
+	    , SYSDATE
+	    , #{envOrder}
+	    , #{envLogicName})
+
+    </insert>
+    
+    <select id="selectEnvList"
+            resultType="com.ktdsuniversity.edu.domain.environment.vo.response.QuestionEnvVO" >
+          SELECT ENV_ID
+               , ENV_NAME
+            FROM ENVIRONMENT
+           WHERE ENV_PARENT_ID = '060000'
+           ORDER BY ENV_ID ASC
+    </select>
+
+    
+    <!-- 환경 변수 수정 -->
+    <update id="updateEnvironment"
+    parameterType="com.ktdsuniversity.edu.domain.environment.vo.EnvironmentVO">
+        UPDATE ENVIRONMENT
+           SET ENV_NAME = #{envName}
+             , ENV_ORDER = #{envOrder}
+             , ENV_LOGIC_NAME = #{envLogicName}
+             , USR_MODIFY_ID = #{usrModifyId}
+             , ENV_MODIFY_DATE = SYSDATE
+         WHERE ENV_ID = #{envId}
+
+    </update>
+
+	<select id="selectEnvironmentTreeByRootId"
+			parameterType="string"
+			resultType="com.ktdsuniversity.edu.domain.environment.vo.EnvironmentVO">
+		 SELECT ENV_ID
+			  , ENV_NAME
+			  , ENV_LOGIC_NAME
+			  , ENV_PARENT_ID
+			  , USR_CREATE_ID
+			  , ENV_CREATE_DATE
+			  , USR_MODIFY_ID
+			  , ENV_MODIFY_DATE
+			  , ENV_ORDER
+			  , ENV_ROLE
+			  , ENV_HEADER_YN
+		  FROM ENVIRONMENT
+		 START WITH ENV_ID = #{parameter}
+	   CONNECT BY PRIOR ENV_ID = ENV_PARENT_ID
+	</select>
+
+</mapper>

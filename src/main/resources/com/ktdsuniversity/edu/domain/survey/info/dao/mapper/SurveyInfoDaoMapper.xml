@@ -1,0 +1,189 @@
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ktdsuniversity.edu.domain.survey.info.dao.SurveyInfoDao">
+  <sql id="surveySearchWhere">
+    <where>
+      <if test="envIds != null and envIds.size() > 0">
+        AND ENV_ID IN
+        <foreach collection="envIds" item="envId" open="(" separator="," close=")">
+          #{envId}
+        </foreach>
+      </if>
+      <if test="(envIds == null or envIds.size() == 0) and envId != null and envId != ''">
+        AND ENV_ID = #{envId}
+      </if>
+      <if test="searchKeyword != null and searchKeyword != ''">
+        AND SV_TITLE LIKE '%' || #{searchKeyword} || '%'
+      </if>
+      <if test="svStatus != null and svStatus != ''">
+        AND SV_STATUS = #{svStatus}
+      </if>
+      <if test="startDate != null and startDate != ''">
+        AND SV_END_DATE <![CDATA[ >= ]]> TO_DATE(#{startDate}, 'YYYY-MM-DD')
+      </if>
+      <if test="endDate != null and endDate != ''">
+        AND SV_START_DATE <![CDATA[ <= ]]> TO_DATE(#{endDate}, 'YYYY-MM-DD')
+      </if>
+    </where>
+  </sql>
+    
+    <insert id="insertNewSurveyInfo" parameterType="com.ktdsuniversity.edu.domain.survey.info.vo.request.SurveyCreateVO">
+        <selectKey order="BEFORE"
+                   resultType="string"
+                   keyProperty="surveyInfo.svId">
+            SELECT 'SV-' || TO_CHAR(SYSDATE, 'YYYYMMDD-') || LPAD(SEQ_SV_PK.NEXTVAL, 6, '0')
+              FROM DUAL
+        </selectKey>
+		 INSERT INTO SURVEY_INFO
+		    (SV_ID
+		   , SV_TITLE
+		   , SV_STATUS
+		   , SV_START_DATE
+		   , SV_END_DATE
+		   , SV_CRDT_DATE
+		   , SV_MDFY_DATE
+		   , SV_TRGT_COUNT
+		   , ENV_ID
+		   , SV_CREATOR_ID
+		   , SV_EDITOR_ID
+		   , SV_EXPECTED_COMPLETION_TIME
+		   , SV_SUB_TITLE
+		   , SV_OVERVIEW)
+		  VALUES
+		    (#{surveyInfo.svId}
+		   , #{surveyInfo.svTitle}
+		   , 1  
+		   , #{surveyInfo.svStartDate}
+		   , #{surveyInfo.svEndDate}
+		   , SYSDATE
+		   , NULL
+		   , 0
+		   , #{surveyInfo.envId}
+		   , #{surveyInfo.svCreatorId}
+		   , NULL
+		   , #{surveyInfo.svExpectedCompletionTime}
+		   , #{surveyInfo.svSubTitle}
+		   , #{surveyInfo.svOverview})
+    </insert>
+
+    <select id="selectSurveyCount" resultType="_int">
+      SELECT COUNT(SV_ID)
+        FROM SURVEY_INFO
+        <include refid="surveySearchWhere" />
+    </select>
+
+    <select id="selectSurveyList"
+            parameterType="com.ktdsuniversity.edu.domain.survey.info.vo.request.SearchListVO"
+            resultType="com.ktdsuniversity.edu.domain.survey.info.vo.SurveyInfoVO">
+      SELECT S.SV_ID
+           , S.SV_TITLE
+           , S.SV_STATUS
+           , TO_CHAR(S.SV_START_DATE, 'YYYY-MM-DD') AS SV_START_DATE
+           , TO_CHAR(S.SV_END_DATE, 'YYYY-MM-DD') AS SV_END_DATE
+           , TO_CHAR(S.SV_CRDT_DATE, 'YYYY-MM-DD') AS SV_CRDT_DATE
+           , TO_CHAR(S.SV_MDFY_DATE, 'YYYY-MM-DD') AS SV_MDFY_DATE
+           , (SELECT COUNT(TG.TRGT_ID)
+                FROM SURVEY_TARGET TG
+               WHERE TG.SV_ID = S.SV_ID) AS svTrgtCount
+           , S.ENV_ID
+           , S.SV_CREATOR_ID
+           , S.SV_EDITOR_ID
+           , S.SV_EXPECTED_COMPLETION_TIME
+           , (SELECT COUNT(SS.SBMT_ID) 
+                FROM SURVEY_SUBMIT SS
+               WHERE SS.SV_ID = S.SV_ID) AS cntSbmtId
+           , (SELECT COUNT(Q.QST_ID)
+                FROM SURVEY_PART P        
+                INNER JOIN SURVEY_QUESTION Q    
+                  ON P.PT_ID = Q.PT_ID
+               WHERE P.SV_ID = S.SV_ID) AS cntQstId
+        FROM ( SELECT ROW_NUMBER()
+                 OVER ( ORDER BY SV_CRDT_DATE DESC ) AS RNUM
+                    , SURVEY_INFO.*
+                 FROM SURVEY_INFO
+                 <include refid="surveySearchWhere"></include>
+        ) S  WHERE S.RNUM BETWEEN #{startRow} + 1 AND #{startRow} + #{pageSize}
+       ORDER BY S.RNUM
+    </select>
+    <select id="selectSurveyOne"
+        parameterType="string"
+        resultType="com.ktdsuniversity.edu.domain.survey.info.vo.SurveyInfoVO">
+    SELECT SI.SV_ID
+         , SI.SV_SUB_TITLE
+         , SI.SV_TITLE
+         , SI.SV_OVERVIEW
+         , SI.SV_STATUS
+         , TO_CHAR(SI.SV_START_DATE, 'YYYY-MM-DD') AS SV_START_DATE
+         , TO_CHAR(SI.SV_END_DATE,   'YYYY-MM-DD') AS SV_END_DATE
+         , SI.SV_CREATOR_ID
+         , SI.SV_EXPECTED_COMPLETION_TIME
+      FROM SURVEY_INFO SI
+     WHERE SI.SV_ID = #{svId}
+    </select>
+    <select id="selectSurveySubmitCount"
+        parameterType="string"
+        resultType="_int">
+    SELECT COUNT(SBMT_ID ) AS cntSbmtId
+      FROM SURVEY_SUBMIT
+     WHERE SV_ID = #{svId}
+    </select>
+    <update id="updateSurveyStatus" parameterType="map">
+    UPDATE SURVEY_INFO
+       SET SV_STATUS = #{svStatus}
+     WHERE SV_ID = #{svId}
+    </update>
+
+    <delete id="deleteSurveyOptions" parameterType="string">
+        DELETE FROM SURVEY_OPTION
+         WHERE QST_ID IN (
+             SELECT QST_ID 
+               FROM SURVEY_QUESTION 
+              WHERE PT_ID IN (
+                  SELECT PT_ID 
+                    FROM SURVEY_PART 
+                   WHERE SV_ID = #{svId}
+              )
+         )
+    </delete>
+
+    <delete id="deleteSurveyQuestions" parameterType="string">
+        DELETE FROM SURVEY_QUESTION
+         WHERE PT_ID IN (
+             SELECT PT_ID 
+               FROM SURVEY_PART 
+              WHERE SV_ID = #{svId}
+         )
+    </delete>
+
+    <delete id="deleteSurveyParts" parameterType="string">
+        DELETE FROM SURVEY_PART
+         WHERE SV_ID = #{svId}
+    </delete>
+    
+    <delete id="deleteSurveyTargets" parameterType="string">
+        DELETE FROM SURVEY_TARGET
+         WHERE SV_ID = #{svId}
+    </delete>
+
+    <delete id="deleteSurveyInfo" parameterType="string">
+        DELETE FROM SURVEY_INFO
+         WHERE SV_ID = #{svId}
+    </delete>
+
+    <update id="updateSurveyInfo"
+        parameterType="com.ktdsuniversity.edu.domain.survey.info.vo.request.SurveyCreateVO">
+
+    UPDATE SURVEY_INFO
+       SET SV_TITLE = #{surveyInfo.svTitle}
+         , SV_SUB_TITLE = #{surveyInfo.svSubTitle}
+         , SV_OVERVIEW = #{surveyInfo.svOverview}
+         , SV_START_DATE = #{surveyInfo.svStartDate}
+         , SV_END_DATE = #{surveyInfo.svEndDate}
+         , SV_EDITOR_ID = #{surveyInfo.svCreatorId}
+         , SV_MDFY_DATE = SYSDATE
+         , SV_EXPECTED_COMPLETION_TIME = #{surveyInfo.svExpectedCompletionTime}
+     WHERE SV_ID = #{surveyInfo.svId}
+    </update>
+
+</mapper>

@@ -1,0 +1,39 @@
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ktdsuniversity.edu.domain.survey.question.dao.SurveyQuestionDao">
+
+	<insert id="insertNewSurveyQuestion" parameterType="com.ktdsuniversity.edu.domain.survey.question.vo.SurveyQuestionVO">
+		<selectKey order="BEFORE"
+	                   resultType="string"
+	                   keyProperty="qstId">
+	            SELECT 'QST-' || TO_CHAR(SYSDATE, 'YYYYMMDD-') || LPAD(SEQ_QST_PK.NEXTVAL, 6, '0')
+	              FROM DUAL
+	    </selectKey>
+		INSERT INTO SURVEY_QUESTION
+		   (QST_ID
+		  , QST_ORDER
+		  , QST_CONTENT
+		  , ENV_ID
+		  , QST_REQUIRED
+		  , PT_ID)
+		VALUES
+		   (#{qstId}
+		  , #{qstOrder}
+		  , #{qstContent}
+		  , #{envId}
+		  , #{qstRequired}
+		  , #{ptId})
+	</insert>
+	
+	<delete id="deleteQuestionBySvId" parameterType="string">
+    DELETE 
+      FROM SURVEY_QUESTION
+     WHERE PT_ID IN (
+            SELECT PT_ID
+              FROM SURVEY_PART
+             WHERE SV_ID = #{svId}
+      )
+    </delete>
+	
+</mapper>

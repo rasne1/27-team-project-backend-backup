@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.ktdsuniversity.edu.domain.survey.preview.dao.SurveyPreviewDao">
+
+<!-- 설문 결과 통계 조회 -->
+    <select id="selectSurveyPreviewStat"
+            parameterType="string"
+            resultType="com.ktdsuniversity.edu.domain.survey.preview.vo.SurveyPreviewVO">
+        SELECT SP.PT_ID
+             , SP.PT_TITLE
+             , SQ.QST_CONTENT
+             , SO.OPT_CONTENT
+             , SQ.ENV_ID
+             , COUNT(ANO.OPT_ID) AS answCount
+          FROM SURVEY_PART SP
+         INNER JOIN SURVEY_QUESTION SQ
+            ON SQ.PT_ID = SP.PT_ID
+          LEFT JOIN SURVEY_OPTION SO
+            ON SO.QST_ID = SQ.QST_ID
+          LEFT JOIN SURVEY_ANSWER SA
+            ON SA.QST_ID = SQ.QST_ID
+          LEFT JOIN SURVEY_ANSWER_OPTION ANO
+            ON ANO.ANSW_ID = SA.ANSW_ID
+           AND ANO.OPT_ID = SO.OPT_ID
+         WHERE SP.SV_ID = #{svId}
+           AND SQ.ENV_ID IN ('050100', '050300')
+         GROUP BY SP.PT_ID
+                , SP.PT_TITLE
+                , SQ.QST_CONTENT
+                , SO.OPT_CONTENT
+                , SQ.ENV_ID
+                , SQ.QST_ORDER
+                , SO.OPT_ORDER
+         ORDER BY SP.PT_ID
+                , SQ.QST_ORDER
+                , SO.OPT_ORDER
+    </select>
+
+<!-- 입력형 응답 조회 -->
+ 	<select id="selectSurveyPreviewTextAnswer"
+            parameterType="string"
+            resultType="com.ktdsuniversity.edu.domain.survey.preview.vo.SurveyPreviewVO">
+        SELECT SP.PT_ID
+             , SP.PT_TITLE
+             , SQ.QST_CONTENT
+             , SA.ANSW_TEXT
+          FROM SURVEY_PART SP
+         INNER JOIN SURVEY_QUESTION SQ
+            ON SQ.PT_ID = SP.PT_ID
+          LEFT JOIN SURVEY_ANSWER SA
+            ON SA.QST_ID = SQ.QST_ID
+         WHERE SP.SV_ID = #{svId}
+           AND SQ.ENV_ID = '050200'
+           AND SA.ANSW_TEXT IS NOT NULL
+         ORDER BY SP.PT_ID
+                , SQ.QST_ORDER
+	</select>
+
+<!-- 설문 참여율 조회 -->
+    <select id="selectSurveyParticipation"
+            parameterType="string"
+            resultType="com.ktdsuniversity.edu.domain.survey.preview.vo.SurveyPreviewVO">
+        SELECT COUNT(ST.TRGT_ID) AS totalTarget
+             , COUNT(CASE WHEN ST.TRGT_YN = 'Y' THEN 1 END) AS completedCount
+             , ROUND(
+                  (
+                      COUNT(CASE WHEN ST.TRGT_YN = 'Y' THEN 1 END)
+                      / NULLIF(COUNT(ST.TRGT_ID), 0)
+                  ) * 100
+                 , 1) AS participationRate
+          FROM SURVEY_TARGET ST
+         WHERE ST.SV_ID = #{svId}
+    </select>
+
+<!-- 비교 설문 평균 점수 조회 -->
+    <select id="selectSurveyCompareStat"
+            parameterType="string"
+            resultType="com.ktdsuniversity.edu.domain.survey.preview.vo.SurveyPreviewVO">
+        SELECT SP.PT_TITLE
+             , SQ.QST_CONTENT
+             , SO.OPT_CONTENT
+             , SQ.ENV_ID
+             , COUNT(ANO.OPT_ID) AS answCount
+          FROM SURVEY_PART SP
+         INNER JOIN SURVEY_QUESTION SQ
+            ON SQ.PT_ID = SP.PT_ID
+          LEFT JOIN SURVEY_OPTION SO
+            ON SO.QST_ID = SQ.QST_ID
+          LEFT JOIN SURVEY_ANSWER SA
+            ON SA.QST_ID = SQ.QST_ID
+          LEFT JOIN SURVEY_ANSWER_OPTION ANO
+            ON ANO.ANSW_ID = SA.ANSW_ID
+           AND ANO.OPT_ID = SO.OPT_ID
+         WHERE SP.SV_ID = #{svId}
+           AND SQ.ENV_ID IN ('050100', '050300')
+         GROUP BY SP.PT_TITLE
+                , SQ.QST_CONTENT
+                , SO.OPT_CONTENT
+                , SQ.ENV_ID
+                , SQ.QST_ORDER
+                , SO.OPT_ORDER
+         ORDER BY MIN(SP.PT_ID)
+                , SQ.QST_ORDER
+                , SO.OPT_ORDER
+    </select>
+    
+    <select id="selectSurveyCompareTextAnswer"
+            parameterType="string"
+            resultType="com.ktdsuniversity.edu.domain.survey.preview.vo.SurveyPreviewVO">
+        SELECT SP.PT_TITLE
+             , SQ.QST_CONTENT
+             , SA.ANSW_TEXT
+          FROM SURVEY_PART SP
+         INNER JOIN SURVEY_QUESTION SQ
+            ON SQ.PT_ID = SP.PT_ID
+          LEFT JOIN SURVEY_ANSWER SA
+            ON SA.QST_ID = SQ.QST_ID
+         WHERE SP.SV_ID = #{svId}
+           AND SQ.ENV_ID = '050200'
+           AND SA.ANSW_TEXT IS NOT NULL
+         ORDER BY MIN(SP.PT_ID)
+                , SQ.QST_ORDER
+</select>
+
+</mapper>

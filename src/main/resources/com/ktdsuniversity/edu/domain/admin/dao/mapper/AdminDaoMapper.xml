@@ -1,0 +1,409 @@
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ktdsuniversity.edu.domain.admin.dao.AdminDao">
+
+  <resultMap id="AdminUserVOMap"
+             type="com.ktdsuniversity.edu.domain.user.vo.UserVO"
+             autoMapping="true">
+    <id column="USR_PK_ID" property="usrPkId" />
+
+    <association property="usrStatus"
+                 javaType="com.ktdsuniversity.edu.domain.environment.vo.EnvironmentVO"
+                 autoMapping="true">
+      <id column="ENV_ID" property="envId" />
+    </association>
+  </resultMap>
+
+  <resultMap id="AdminSearchResultVOMap"
+             type="com.ktdsuniversity.edu.domain.admin.vo.response.AdminSearchResultVO"
+             autoMapping="true">
+    <id column="ADM_PK_ID" property="admPkId" />
+    <result column="ADM_CREATE_NAME" property="admCreateName" />
+  </resultMap>
+
+  <select id="selectByAdminIp"
+            parameterType="string"
+            resultType="_int">
+        SELECT COUNT (AI_PK_ID)
+          FROM ADMIN_IP
+         WHERE AI_IP_IP = #{clientIp}
+    </select>
+
+    <select id="selectAdminRolesById"
+            parameterType="string"
+            resultType="string">
+         SELECT ROLE_ID
+           FROM ROLES
+          START WITH ROLE_ID = (SELECT ENV_ID
+                                  FROM ADMIN
+                                 WHERE ADM_ID = #{_parameter})
+        CONNECT BY PRIOR ROLE_ID = TOP_ROLE_ID
+    </select>
+
+    <select id="selectIpInfoByIp"
+            parameterType="string"
+            resultType="com.ktdsuniversity.edu.domain.user.vo.IpVO">
+        SELECT IP_IP
+             , IP_LOGIN_FAIL_COUNT
+             , IP_LOGIN_BLOCK_YN
+             , IP_LOGIN_FAIL_DATE
+             , IP_PASSWORD_FIND_FAIL_COUNT
+             , IP_PASSWORD_FIND_BLOCK_YN
+             , IP_PASSWORD_FIND_FAIL_DATE
+          FROM IP
+         WHERE IP_IP = #{adminIP}
+    </select>
+
+    <update id="resetIpFailCountByIp"
+            parameterType="string">
+        UPDATE IP
+           SET IP_LOGIN_FAIL_COUNT = 0
+                , IP_LOGIN_BLOCK_YN = 'N'
+                , IP_LOGIN_FAIL_DATE = SYSDATE
+         WHERE IP_IP = #{adminIp}
+    </update>
+
+    <update id="resetUserFailCountById">
+        UPDATE ADMIN
+           SET ADM_LOGIN_DATE = SYSDATE 
+             , ADM_LATEST_LOGIN_IP = #{adminIp}
+             , ADM_LOGIN_FAIL_COUNT = 0
+         WHERE ADM_ID = #{usrId}
+    </update>
+
+    <update id="increaseUserFailCountById"
+            parameterType="string">
+        UPDATE ADMIN
+           SET ADM_LOGIN_FAIL_COUNT = ADM_LOGIN_FAIL_COUNT + 1
+                , ADM_LATEST_LOGIN_FAIL_DATE = SYSDATE
+         WHERE ADM_ID = #{usrId}
+    </update>
+
+    <select id="selectUserById"
+            parameterType="string"
+            resultType="com.ktdsuniversity.edu.domain.admin.vo.AdminVO">
+        SELECT ADM_PK_ID
+             , ADM_ID
+             , ADM_EMAIL
+             , ADM_NAME
+             , ADM_PASSWORD
+             , TO_CHAR(ADM_REGIST_DATE, 'YYYY-MM-DD') AS ADM_REGIST_DATE
+             , TO_CHAR(ADM_LATEST_PASSWORD_CHANGE_DATE, 'YYYY-MM-DD') AS ADM_LATEST_PASSWORD_CHANGE_DATE
+             , TO_CHAR(ADM_LOGIN_DATE, 'YYYY-MM-DD') AS ADM_LOGIN_DATE
+             , ADM_LATEST_LOGIN_IP
+             , ADM_LOGIN_FAIL_COUNT
+             , TO_CHAR(ADM_LATEST_LOGIN_FAIL_DATE, 'YYYY-MM-DD HH24:MI:SS') AS ADM_LATEST_LOGIN_FAIL_DATE
+             , ADM_BLOCK_YN
+             , FILE_GROUP_ID
+          FROM ADMIN
+         WHERE ADM_ID = #{_parameter}
+    </select>
+
+  <update id="updateUserBlockStateById"
+          parameterType="string">
+    UPDATE ADMIN
+       SET ADM_BLOCK_YN = 'Y'
+     WHERE ADM_ID = #{usrId}
+  </update>
+
+  <insert id="insertInitialIpInfoByIp"
+          parameterType="string">
+    INSERT INTO IP
+         ( IP_IP
+         , IP_LOGIN_FAIL_COUNT
+         , IP_LOGIN_BLOCK_YN
+         , IP_LOGIN_FAIL_DATE
+         , IP_PASSWORD_FIND_FAIL_COUNT
+         , IP_PASSWORD_FIND_BLOCK_YN)
+    VALUES
+         ( #{adminIp}
+         , 1
+         , 'N'
+         , SYSDATE
+         , 0
+         , 'N' )
+  </insert>
+
+  <update id="updateIpBlockTimeByIp"
+          parameterType="string">
+    UPDATE IP
+       SET IP_LOGIN_FAIL_DATE = SYSDATE
+     WHERE IP_IP = #{adminIp}
+  </update>
+
+  <update id="updateStateToBlockByIp">
+    UPDATE IP
+       SET IP_LOGIN_FAIL_COUNT = #{newFailCount}
+         , IP_LOGIN_BLOCK_YN = 'Y'
+         , IP_LOGIN_FAIL_DATE = SYSDATE
+     WHERE IP_IP = #{adminIp}
+  </update>
+
+  <update id="updateIpFailCountByIp">
+    UPDATE IP
+       SET IP_LOGIN_FAIL_COUNT = #{newFailCount}
+         , IP_LOGIN_FAIL_DATE = SYSDATE
+     WHERE IP_IP = #{adminIp}
+  </update>
+
+  <insert id="insertSMTP">
+        INSERT INTO SMTP
+             ( SMTP_TOKEN
+             , ADM_PK_ID
+             , SMTP_EXPIRE_DATE
+             , SMTP_USE_YN
+             ) VALUES
+             ( #{token}
+             , #{admPkId}
+             , SYSDATE + 5
+             , 'N')
+    </insert>
+
+    <update id="updateAdminPasswordAndResetFailCount">
+        UPDATE ADMIN
+           SET ADM_PASSWORD = #{encPassword}
+             , ADM_LOGIN_FAIL_COUNT = 0
+         WHERE ADM_PK_ID = #{admPkId}
+    </update>
+    
+    <select id="selectAdminLoginInfoById"
+            resultType="com.ktdsuniversity.edu.domain.admin.vo.response.AdminLoginInfoVO">
+        SELECT a.ADM_NAME
+             , f.FILE_PATH
+             , f.FILE_EXTENSION
+          FROM ADMIN a
+          LEFT OUTER JOIN 
+               FILE_GROUP fg ON a.FILE_GROUP_ID = fg.FILE_GROUP_ID
+          LEFT OUTER JOIN
+               B_TEAM."FILE" f ON fg.FILE_GROUP_ID = f.FILE_GROUP_ID
+         WHERE a.ADM_ID = #{admId}
+    </select>
+
+  <select id="selectAdminInfo"
+          parameterType="string"
+          resultMap="AdminUserVOMap">
+    SELECT 'ADMIN' AS ACCOUNT_TYPE
+         , A.ADM_PK_ID AS USR_PK_ID
+         , A.ADM_ID AS USR_ID
+         , A.ADM_EMAIL AS USR_EMAIL
+         , A.ADM_NAME AS USR_NAME
+         , '-' AS USR_COMPANY_NAME
+         , TO_CHAR(A.ADM_REGIST_DATE, 'YYYY-MM-DD HH24:MI:SS') AS USR_REGIST_DATE
+         , NULL AS USR_MODIFY_DATE
+         , A.ADM_CREATE_ID AS USR_MODIFY_ID
+         , A.FILE_GROUP_ID
+         , A.ENV_ID AS ENV_ROLE_ID
+         , '030100' AS ENV_ID
+         , '활성' AS ENV_NAME
+      FROM ADMIN A
+     WHERE A.ADM_PK_ID = #{_parameter}
+  </select>
+
+  <delete id="deleteAdminIpByAdmPkId"
+          parameterType="string">
+    DELETE FROM ADMIN_IP
+     WHERE ADM_PK_ID =  #{_parameter}
+  </delete>
+
+  <delete id="deleteAdminById"
+          parameterType="string">
+    DELETE FROM ADMIN
+     WHERE ADM_PK_ID = #{_parameter}
+  </delete>
+
+    <select id="selectAdminAnswerInfo"
+            resultType="com.ktdsuniversity.edu.domain.admin.vo.response.AnswerAdminVO"
+            parameterType="string">
+        SELECT ADM_PK_ID
+             , ADM_NAME
+          FROM ADMIN
+         WHERE ADM_ID = #{_parameter}
+    </select>
+
+  <update id="updateAdminPassword">
+    UPDATE ADMIN
+       SET ADM_PASSWORD = #{encodedPassword}
+         , ADM_LATEST_PASSWORD_CHANGE_DATE = SYSDATE
+     WHERE ADM_PK_ID = #{admPkId}
+  </update>
+  
+  <select id="selectCountAdminAndRequest"
+          resultType="int">
+      SELECT SUM(CNT)
+        FROM (SELECT COUNT(1) AS CNT
+                FROM ADMIN_REGIST_REQUEST
+               WHERE ADM_ID = #{admId}
+                  OR ADM_EMAIL = #{admEmail})
+  </select>
+  
+  <insert id="insertAdminRegist"
+          parameterType="com.ktdsuniversity.edu.domain.user.vo.request.AdminRegistVO">
+    INSERT INTO ADMIN_REGIST_REQUEST
+    ( AR_PK_ID
+    , AR_REQ_DATE
+    , ADM_PK_ID
+    , ADM_ID
+    , ADM_EMAIL
+    , ADM_NAME
+    , ADM_PASSWORD
+    , ADM_COMPANY_NAME
+    , ADM_CREATE_ID
+    , FILE_GROUP_ID)
+    VALUES
+    ( 'AR-' || TO_CHAR(SYSDATE, 'YYYYMMDD-') || LPAD(SEQ_AR_PK.NEXTVAL, 6, '0')
+    , SYSDATE
+    , 'AD-' || TO_CHAR(SYSDATE, 'YYYYMMDD-') || LPAD(SEQ_ADM_PK.NEXTVAL, 6, '0')
+    , #{admId}
+    , #{admEmail}
+    , #{admName}
+    , #{admPassword}
+    , #{admCompanyName}
+    , 'AD-20260522-000002'
+    , #{fileGroupId})
+  </insert>
+  
+  <select id="selectAdminRegistList"
+          resultType="com.ktdsuniversity.edu.domain.user.vo.request.AdminRegistVO">
+      SELECT AR_PK_ID
+           , AR_REQ_DATE
+           , ADM_PK_ID
+           , ADM_ID
+           , ADM_EMAIL
+           , ADM_NAME
+           , ADM_PASSWORD
+           , ADM_COMPANY_NAME
+           , ADM_CREATE_ID
+           , FILE_GROUP_ID
+        FROM ADMIN_REGIST_REQUEST
+       ORDER BY AR_REQ_DATE DESC
+  </select>
+  
+  <select id="selectAdminRegistByArPkId"
+          parameterType="string"
+          resultType="com.ktdsuniversity.edu.domain.user.vo.request.AdminRegistVO">
+      SELECT AR_PK_ID
+           , ADM_PK_ID
+           , ADM_ID
+           , ADM_EMAIL
+           , ADM_NAME
+           , ADM_PASSWORD
+           , ADM_CREATE_ID
+           , FILE_GROUP_ID
+        FROM ADMIN_REGIST_REQUEST
+       WHERE AR_PK_ID = #{arPkId}
+  </select>
+
+  <delete id="deleteAdminRegistByArPkId"
+          parameterType="string">
+      DELETE FROM ADMIN_REGIST_REQUEST
+       WHERE AR_PK_ID = #{arPkId}
+  </delete>
+
+  <!-- 재현 -->
+  <insert id="insertAdmin"
+      parameterType="com.ktdsuniversity.edu.domain.user.vo.request.RegistVO">
+    INSERT INTO ADMIN
+    ( ADM_PK_ID
+    , ADM_ID
+    , ADM_EMAIL
+    , ADM_NAME
+    , ADM_PASSWORD
+    , ADM_CREATE_ID
+    , ADM_REGIST_DATE
+    , ADM_LATEST_PASSWORD_CHANGE_DATE
+    , FILE_GROUP_ID
+    , ENV_ID)
+    VALUES
+    ( 'AD-' || TO_CHAR(SYSDATE, 'YYYYMMDD-') || LPAD(SEQ_ADM_PK.NEXTVAL, 6, '0')
+    , #{usrId}
+    , #{usrEmail}
+    , #{usrName}
+    , #{usrPassword}
+    <!-- TODO 관리자가 대리 회원가입을 하는 경우 본인의 PK/ 아닌 경우 회원가입 하는 본인의 PK -->
+    , 'AD-20260525-000001'
+    , TO_DATE(TO_CHAR(SYSDATE, 'YYYY-MM-DD'), 'YYYY-MM-DD')
+    , TO_DATE(TO_CHAR(SYSDATE, 'YYYY-MM-DD'), 'YYYY-MM-DD')
+    , #{fileGroupId}
+    , #{role})
+  </insert>
+
+  <select id="selectAdminIdById"
+      parameterType="string"
+      resultType="_int">
+    SELECT COUNT(ADM_ID)
+      FROM ADMIN
+     WHERE ADM_ID = #{_parameter}
+  </select>
+
+  <select id="selectAdminEmailByEmail"
+      parameterType="string"
+      resultType="_int">
+    SELECT COUNT(ADM_EMAIL)
+      FROM ADMIN
+     WHERE ADM_EMAIL = #{_parameter}
+  </select>
+
+  <select id="selectAdminCountByFilter"
+      parameterType="com.ktdsuniversity.edu.domain.admin.vo.request.AdminSearchVO"
+      resultType="_int">
+    SELECT COUNT(ADM_PK_ID)
+      FROM ADMIN
+    <where>
+      <if test="usrId != null and usrId != ''">
+        AND ADM_ID LIKE '%' || #{usrId} || '%'
+      </if>
+      <if test="usrName != null and usrName != ''">
+        AND ADM_NAME LIKE '%' || REPLACE(#{usrName}, '*', '_') || '%'
+      </if>
+      <if test="usrEmail != null and usrEmail != ''">
+        AND ADM_EMAIL LIKE '%' || REPLACE(#{usrEmail}, '*', '_') || '%'
+      </if>
+      <if test="startDate != null and startDate != ''">
+        AND ADM_REGIST_DATE >= TO_DATE(#{startDate}, 'YYYY-MM-DD')
+      </if>
+      <if test="endDate != null and endDate != ''">
+        AND ADM_REGIST_DATE <![CDATA[ < ]]> TO_DATE(#{endDate}, 'YYYY-MM-DD') + 1
+      </if>
+    </where>
+  </select>
+
+  <select id="selectAllAdminByFilter"
+      parameterType="com.ktdsuniversity.edu.domain.admin.vo.request.AdminSearchVO"
+      resultMap="AdminSearchResultVOMap">
+    <include refid="Common.pagination_header" />
+    SELECT A.ADM_PK_ID
+       , A.ADM_ID
+       , A.ADM_EMAIL
+       , A.ADM_NAME
+       , C.ADM_NAME AS ADM_CREATE_NAME
+       , A.ADM_REGIST_DATE
+      FROM ADMIN A
+      LEFT OUTER JOIN ADMIN C
+      ON A.ADM_CREATE_ID = C.ADM_PK_ID
+    <where>
+      <if test="usrId != null and usrId != ''">
+        AND A.ADM_ID LIKE '%' || #{usrId} || '%'
+      </if>
+      <if test="usrName != null and usrName != ''">
+        AND A.ADM_NAME LIKE '%' || REPLACE(#{usrName}, '*', '_') || '%'
+      </if>
+      <if test="usrEmail != null and usrEmail != ''">
+        AND A.ADM_EMAIL LIKE '%' || REPLACE(#{usrEmail}, '*', '_') || '%'
+      </if>
+      <if test="startDate != null and startDate != ''">
+        AND A.ADM_REGIST_DATE >= TO_DATE(#{startDate}, 'YYYY-MM-DD')
+      </if>
+      <if test="endDate != null and endDate != ''">
+        AND A.ADM_REGIST_DATE <![CDATA[ < ]]> TO_DATE(#{endDate}, 'YYYY-MM-DD') + 1
+      </if>
+    </where>
+    <include refid="Common.pagination_footer" />
+  </select>
+  <!-- 현석 -->
+  <select id="selectAdmPkIdByAdmId" parameterType="string" resultType="com.ktdsuniversity.edu.domain.admin.vo.AdminVO">
+    SELECT ADM_PK_ID
+         , ADM_ID
+      FROM ADMIN
+     WHERE ADM_ID = #{admId}
+  </select>
+
+</mapper>

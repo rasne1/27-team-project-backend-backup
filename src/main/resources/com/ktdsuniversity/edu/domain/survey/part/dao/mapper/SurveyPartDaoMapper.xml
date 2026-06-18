@@ -1,0 +1,30 @@
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ktdsuniversity.edu.domain.survey.part.dao.SurveyPartDao">
+
+    <insert id="insertNewSurveyPart">
+        <selectKey order="BEFORE"
+                    resultType="string"
+                    keyProperty="ptId">
+                SELECT 'PT-' || TO_CHAR(SYSDATE, 'YYYYMMDD-') || LPAD(SEQ_PT_PK.NEXTVAL, 6, '0')
+                  FROM DUAL
+        </selectKey>
+        INSERT INTO SURVEY_PART
+            (PT_ID
+           , PT_TITLE
+           , SV_ID
+           , PT_ORDER)
+        VALUES
+            (#{ptId}
+           , #{ptTitle}
+           , #{svId}
+           , #{ptOrder})
+    </insert>
+    
+    <delete id="deletePartBySvId" parameterType="string">
+    DELETE 
+      FROM SURVEY_PART
+     WHERE SV_ID = #{svId}
+    </delete>
+</mapper>

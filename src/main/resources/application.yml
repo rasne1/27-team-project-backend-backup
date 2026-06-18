@@ -1,0 +1,44 @@
+logging:
+  level:
+    root: debug
+
+app:
+  jwt:
+    issuer: sps-server
+    secret-key: spsserver123spsserver123spsserver123spsserver123
+
+spring:
+  application:
+    name: sps-server
+  datasource:
+    url: jdbc:oracle:thin:@20.41.124.28:1521:XE
+    driver-class-name: oracle.jdbc.driver.OracleDriver
+    username: B_TEAM
+    password: B_TEAM
+  servlet:
+    multipart:
+      max-file-size: 150MB
+      max-request-size: 50MB
+  mail:
+    host: smtp.gmail.com
+    port: 587
+    username: kt.sps.manager@gmail.com
+    password: usodsmehijvosdwa
+    properties:
+      mail:
+        debug: true
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+            required: true
+  ai:
+    google:
+      genai:
+        api-key: 
+        chat:
+          options:
+            model: gemini-2.5-flash
+mybatis:
+  config-location: classpath:mybatis-config.xml
+  mapper-locations: classpath:com/ktdsuniversity/edu/**/mapper/*Mapper.xml

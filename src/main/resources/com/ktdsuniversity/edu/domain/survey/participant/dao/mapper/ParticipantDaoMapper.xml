@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ktdsuniversity.edu.domain.survey.participant.dao.SurveyParticipantDao">
+<select id="selectParticipantList"
+            resultType="com.ktdsuniversity.edu.domain.survey.participant.vo.SurveyParticipantVO">
+        SELECT SS.SBMT_ID 
+             , U.USR_COMPANY_NAME
+             , U.USR_NAME 
+             , ST.TRGT_YN 
+             , TO_CHAR(SS.SBMT_DATE, 'YYYY-MM-DD') AS sbmtDate
+          FROM SURVEY_SUBMIT SS 
+          LEFT JOIN SURVEY_TARGET ST 
+            ON SS.TRGT_ID = ST.TRGT_ID 
+          LEFT JOIN "USER" U
+            ON U.USR_ID = ST.USR_ID 
+         WHERE SS.SV_ID = #{svId}  
+         ORDER BY U.USR_COMPANY_NAME ASC
+    </select>
+
+    <!-- 이메일 발송용 추가 -->
+    <select id="selectTargetEmailListBySvId"
+            parameterType="string"
+            resultType="string">
+        SELECT U.USR_EMAIL
+          FROM SURVEY_TARGET ST
+         INNER JOIN "USER" U
+            ON U.USR_ID = ST.USR_ID
+         WHERE ST.SV_ID = #{svId}
+           AND U.USR_EMAIL IS NOT NULL
+           AND U.USR_STATUS = 'ACTIVE'
+           AND U.USR_BLOCK_YN = 'N'
+    </select>
+</mapper>

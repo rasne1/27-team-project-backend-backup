@@ -1,0 +1,64 @@
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ktdsuniversity.edu.domain.survey.form.dao.SurveyFormDao">
+    
+    <select id="selectSurveyInfo" parameterType="String" resultType="com.ktdsuniversity.edu.domain.survey.form.vo.SurveyFormVO">
+		SELECT SV_ID AS svId
+		     , SV_TITLE AS title
+		     , SV_SUB_TITLE AS subtitle
+		     , SV_OVERVIEW  AS overview
+		  FROM SURVEY_INFO
+		 WHERE SV_ID = #{svId}
+    </select>
+    
+    
+    <select id="selectSurveyParts"
+            parameterType="String"
+            resultType="com.ktdsuniversity.edu.domain.survey.form.vo.response.SurveyFormPartVO">
+
+        SELECT PT_ID AS sectionId
+             , PT_TITLE AS title
+             , PT_ORDER AS sectionOrder
+          FROM SURVEY_PART
+         WHERE SV_ID = #{svId}
+         ORDER BY PT_ORDER
+    </select>
+    
+    <select id="selectQuestionsByPartId"
+            parameterType="String"
+            resultType="com.ktdsuniversity.edu.domain.survey.form.vo.response.SurveyFormQuestionVO">
+
+        SELECT QST_ID AS questionId
+             , QST_ORDER AS questionOrder
+             , QST_CONTENT AS content
+             , QST_REQUIRED AS requiredYn
+             , CASE
+                   WHEN ENV_ID = '050100' THEN '척도형'
+                   WHEN ENV_ID = '050200' THEN '입력형'
+                   WHEN ENV_ID = '050300' THEN '선택형'
+                   ELSE ENV_ID
+               END AS type
+             , CASE
+                   WHEN ENV_ID = '050200' THEN '응답을 입력해주세요'
+                   ELSE NULL
+               END AS placeholder
+          FROM SURVEY_QUESTION
+         WHERE PT_ID = #{ptId}
+         ORDER BY QST_ORDER
+
+    </select>
+
+
+    <select id="selectOptionsByQuestionId"
+            parameterType="String"
+            resultType="com.ktdsuniversity.edu.domain.survey.form.vo.response.SurveyFormOptionVO">
+
+        SELECT OPT_ID
+             , OPT_CONTENT
+          FROM SURVEY_OPTION
+         WHERE QST_ID = #{qstId}
+         ORDER BY OPT_ORDER
+
+    </select>
+</mapper>

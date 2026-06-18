@@ -1,0 +1,36 @@
+    <!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ktdsuniversity.edu.domain.survey.option.dao.SurveyOptionDao">
+
+    <insert id="insertNewSurveyOption" parameterType="com.ktdsuniversity.edu.domain.survey.option.vo.SurveyOptionVO">
+        <selectKey order="BEFORE"
+                    resultType="string"
+                    keyProperty="optId">
+                SELECT 'OPT-' || TO_CHAR(SYSDATE, 'YYYYMMDD-') || LPAD(SEQ_OPT_PK.NEXTVAL, 6, '0')
+                  FROM DUAL
+        </selectKey>
+        INSERT INTO SURVEY_OPTION
+            (OPT_ID
+           , OPT_ORDER
+           , OPT_CONTENT
+           , QST_ID)
+        VALUES
+            (#{optId}
+           , #{optOrder}
+           , #{optContent}
+           , #{qstId})
+    </insert>
+    
+    <delete id="deleteOptionBySvId" parameterType="string">
+    DELETE 
+      FROM SURVEY_OPTION
+     WHERE QST_ID IN (
+            SELECT Q.QST_ID
+              FROM SURVEY_QUESTION Q
+             INNER JOIN SURVEY_PART P
+                ON Q.PT_ID = P.PT_ID
+             WHERE P.SV_ID = #{svId}
+      )
+    </delete>
+</mapper>

@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ktdsuniversity.edu.domain.survey.detail.dao.SurveyDetailDao">
+
+    <select id="selectSurveyDetail"
+            parameterType="string"
+            resultType="com.ktdsuniversity.edu.domain.survey.detail.vo.SurveyDetailVO">
+        SELECT SP.PT_TITLE
+             , SQ.QST_CONTENT
+             , SQ.ENV_ID 
+             , SO.OPT_CONTENT
+          FROM SURVEY_PART SP
+         INNER JOIN SURVEY_QUESTION SQ
+            ON SP.PT_ID = SQ.PT_ID
+          LEFT OUTER JOIN SURVEY_OPTION SO
+            ON SO.QST_ID = SQ.QST_ID
+         WHERE SP.SV_ID = #{svId}
+         ORDER BY SP.PT_TITLE, SQ.QST_ORDER
+    </select>
+    
+    <select id="selectSurveyDetailUpdate"
+        parameterType="string"
+        resultType="com.ktdsuniversity.edu.domain.survey.detail.vo.SurveyDetailVO">
+
+        SELECT
+               SP.PT_TITLE
+             , SP.PT_ORDER
+             , SQ.QST_ID
+             , SQ.QST_ORDER
+             , SQ.QST_CONTENT
+             , SQ.ENV_ID
+             , SO.OPT_ORDER
+             , SO.OPT_CONTENT
+          FROM SURVEY_PART SP
+         INNER JOIN SURVEY_QUESTION SQ
+            ON SP.PT_ID = SQ.PT_ID
+          LEFT OUTER JOIN SURVEY_OPTION SO
+            ON SQ.QST_ID = SO.QST_ID
+         WHERE SP.SV_ID = #{svId}
+         ORDER BY SP.PT_ORDER
+                 ,SQ.QST_ORDER
+                 ,SO.OPT_ORDER
+    </select>
+    
+    
+</mapper>

@@ -1,0 +1,69 @@
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ktdsuniversity.edu.domain.survey.answer.dao.SurveyAnswerDao">
+
+	<insert id="insertSurveySubmit"
+	        parameterType="com.ktdsuniversity.edu.domain.survey.submit.vo.SurveySubmitVO">
+	
+	    <selectKey order="BEFORE"
+	               resultType="string"
+	               keyProperty="sbmtId">
+	        SELECT 'SBMT-' || TO_CHAR(SYSDATE, 'YYYYMMDD-') || LPAD(SEQ_SBMT_PK.NEXTVAL, 6, '0')
+	          FROM DUAL
+	    </selectKey>
+	
+	    INSERT INTO SURVEY_SUBMIT
+	        (SBMT_ID
+	       , SBMT_DATE
+	       , SV_ID
+	       , TRGT_ID)
+	    VALUES
+	        (#{sbmtId}
+	       , SYSDATE
+	       , #{svId}
+	       , #{trgtId})
+	
+	</insert>
+	
+	<insert id="insertSurveyAnswer"
+        parameterType="com.ktdsuniversity.edu.domain.survey.answer.vo.SurveyAnswerVO">
+
+	    <selectKey order="BEFORE"
+	               resultType="string"
+	               keyProperty="answId">
+	        SELECT 'ANS-' || TO_CHAR(SYSDATE, 'YYYYMMDD-') || LPAD(SEQ_ANSW_PK.NEXTVAL, 6, '0')
+	          FROM DUAL
+	    </selectKey>
+	
+	    INSERT INTO SURVEY_ANSWER
+	        (ANSW_ID
+	       , ANSW_TEXT
+	       , SBMT_ID
+	       , QST_ID)
+	    VALUES
+	        (#{answId}
+	       , #{answText}
+	       , #{sbmtId}
+	       , #{qstId})
+
+    </insert>
+    
+    <insert id="insertSurveyAnswerOption" parameterType="com.ktdsuniversity.edu.domain.survey.answerOption.vo.SurveyAnswerOptionVO">
+	    <selectKey order="BEFORE"
+	               resultType="string"
+	               keyProperty="anopId">
+	        SELECT 'ANOP-' || TO_CHAR(SYSDATE, 'YYYYMMDD-') || LPAD(SEQ_ANOP_PK.NEXTVAL, 6, '0')
+	          FROM DUAL
+	    </selectKey>
+	
+	    INSERT INTO SURVEY_ANSWER_OPTION
+	        (ANOP_ID
+	       , ANSW_ID
+	       , OPT_ID)
+	    VALUES
+	        (#{anopId}
+	       , #{answId}
+	       , #{optId})
+    </insert>
+</mapper>

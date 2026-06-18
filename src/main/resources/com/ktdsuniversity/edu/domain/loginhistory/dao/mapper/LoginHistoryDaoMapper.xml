@@ -1,0 +1,117 @@
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ktdsuniversity.edu.domain.loginhistory.dao.LoginHistoryDao">
+
+    <insert id="insertLoginHistory"
+            parameterType="com.ktdsuniversity.edu.domain.loginhistory.vo.LoginHistoryVO">
+        INSERT INTO LOGIN_HISTORY
+             ( LH_PK_ID
+             , USR_PK_ID
+             , ADM_PK_ID
+             , IP_IP
+             , LH_LOGIN_DATE
+             , LH_LOGIN_RESULT
+             , LH_ATTEMPT_ID
+             , LH_USER_TYPE)
+        VALUES
+             ( 'LH-' || TO_CHAR(SYSDATE, 'YYYYMMDD-') || LPAD(SEQ_LH_PK.NEXTVAL, 6, '0')
+             , #{usrPkId, jdbcType=VARCHAR}
+             , #{admPkId, jdbcType=VARCHAR}
+             , #{ipIp}
+             , SYSDATE
+             , #{lhLoginResult}
+             , #{lhAttemptId}
+             , #{lhUserType})
+    </insert>
+    
+    <select id="selectLoginHistoryCount"
+            parameterType="com.ktdsuniversity.edu.domain.loginhistory.vo.request.LoginHistorySearchVO">
+        SELECT COUNT(*)
+          FROM LOGIN_HISTORY LH
+          LEFT OUTER JOIN "USER" U 
+                       ON LH.USR_PK_ID = U.USR_PK_ID
+         WHERE 1=1
+           AND (#{userType} = 'ALL' OR LH_USER_TYPE = #{userType})
+           AND (#{result} = 'ALL' OR LH_LOGIN_RESULT = #{result})
+           AND (#{keyword} IS NULL OR #{keyword} = '' OR LH_ATTEMPT_ID LIKE '%' || #{keyword} || '%')
+           AND (#{companyName} IS NULL OR #{companyName} = '' OR
+               U.USR_COMPANY_NAME LIKE '%' || #{companyName} || '%' OR
+               (LH.LH_USER_TYPE = 'ADMIN' AND '관리자 본부' LIKE '%' || #{companyName} || '%'))
+           AND (#{loginDate} IS NULL OR TRUNC(LH.LH_LOGIN_DATE) = #{loginDate})
+    </select>
+    
+    <select id="selectLoginHistoryList"
+            parameterType="com.ktdsuniversity.edu.domain.loginhistory.vo.request.LoginHistorySearchVO"
+            resultType="com.ktdsuniversity.edu.domain.loginhistory.vo.response.LoginHistoryListVO">
+        SELECT *
+          FROM ( SELECT ROWNUM AS RNUM, A.*
+                   FROM ( SELECT IP_IP
+                               , LH_LOGIN_DATE
+                               , LH_LOGIN_RESULT
+                               , LH_ATTEMPT_ID
+                               , LH_USER_TYPE
+                               , CASE
+                                   WHEN LH_USER_TYPE = 'ADMIN' THEN '관리자 본부'
+                                   WHEN LH_USER_TYPE = 'USER' THEN ( SELECT U.USR_COMPANY_NAME
+                                                                       FROM "USER" U
+                                                                      WHERE U.USR_PK_ID = LH.USR_PK_ID)
+                                 ELSE '-'
+                               END AS COMPANY_NAME
+                            FROM LOGIN_HISTORY LH
+                            LEFT OUTER JOIN "USER" U
+                              ON LH.USR_PK_ID = U.USR_PK_ID
+                           WHERE 1=1
+                             AND (#{userType} = 'ALL' OR LH.LH_USER_TYPE = #{userType})
+                             AND (#{result} = 'ALL' OR LH_LOGIN_RESULT = #{result})
+                             AND (#{keyword} IS NULL OR #{keyword} = '' OR LH_ATTEMPT_ID LIKE '%' || #{keyword} || '%')
+                             AND (#{companyName} IS NULL OR #{companyName} = '' OR
+                                 U.USR_COMPANY_NAME LIKE '%' || #{companyName} || '%' OR
+                                 (LH.LH_USER_TYPE = 'ADMIN' AND '관리자 본부' LIKE '%' || #{companyName} || '%'))
+                             AND (#{loginDate} IS NULL OR TRUNC(LH.LH_LOGIN_DATE) = #{loginDate})
+                           ORDER BY LH_LOGIN_DATE DESC
+                           ) A
+                   WHERE ROWNUM &lt;= #{startRow} + #{pageSize}
+               )
+     WHERE RNUM &gt; #{startRow}
+    </select>
+
+    
+
+    <select id="selectAllLoginHistoryByFilter" 
+            parameterType="com.ktdsuniversity.edu.domain.loginhistory.vo.request.LoginHistorySearchVO" 
+            resultType="com.ktdsuniversity.edu.domain.loginhistory.vo.response.LoginHistoryListVO">
+        SELECT P.RNUM AS rnum
+             , P.lhUserType
+             , P.companyName
+             , P.lhAttemptId
+             , P.ipIp
+             , P.lhLoginDate
+             , P.lhLoginResult
+          FROM ( SELECT ROW_NUMBER() OVER ( ORDER BY M.lhLoginDate DESC ) AS RNUM , M.*
+                  FROM ( SELECT LH.LH_USER_TYPE   AS lhUserType
+                              , U.USR_COMPANY_NAME AS companyName
+                              , LH.LH_ATTEMPT_ID   AS lhAttemptId
+                              , LH.IP_IP           AS ipIp
+                              , TO_CHAR(LH.LH_LOGIN_DATE, 'YYYY-MM-DD"T"HH24:MI:SS') AS lhLoginDate
+                              , LH.LH_LOGIN_RESULT AS lhLoginResult
+                          FROM LOGIN_HISTORY LH
+                          LEFT JOIN B_TEAM."USER" U ON LH.LH_ATTEMPT_ID = U.USR_ID WHERE 1=1
+                         <if test="userType != null and userType != 'ALL' and userType != ''">
+                           AND LH.LH_USER_TYPE = #{userType}
+                         </if>
+                         <if test="result != null and result != 'ALL' and result != ''">
+                           AND LH.LH_LOGIN_RESULT = #{result}
+                         </if>
+                         <if test="keyword != null and keyword != ''">
+                           AND LH.LH_ATTEMPT_ID LIKE '%' || #{keyword} || '%'
+                         </if>
+                         <if test="companyName != null and companyName != ''">
+                           AND U.USR_COMPANY_NAME LIKE '%' || #{companyName} || '%'
+                         </if>
+                         <if test="loginDate != null">
+                           AND TO_CHAR(LH.LH_LOGIN_DATE, 'YYYY-MM-DD') = TO_CHAR(#{loginDate}, 'YYYY-MM-DD')
+                         </if>
+                       ) M
+               ) P
+         WHERE P.RNUM BETWEEN #{startRow} + 1 AND #{startRow} + #{pageSize} ORDER BY P.RNUM
+    </select>
+</mapper>

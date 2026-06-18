@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper
+	namespace="com.ktdsuniversity.edu.domain.survey.result.dao.SurveyResultDao">
+
+	<select id="selectSurveyStat" parameterType="string"
+		resultType="com.ktdsuniversity.edu.domain.survey.result.vo.SurveyStatVO">
+		SELECT SP.PT_TITLE
+			 , SQ.QST_CONTENT
+             , SO.OPT_CONTENT
+             , SQ.ENV_ID 
+             , COUNT(ANO.ANOP_ID ) AS answCount
+          FROM SURVEY_PART SP
+         INNER JOIN SURVEY_QUESTION SQ  
+            ON SQ.PT_ID  = SP.PT_ID
+          LEFT JOIN SURVEY_OPTION SO    
+            ON SO.QST_ID = SQ.QST_ID
+          LEFT JOIN SURVEY_ANSWER SA    
+            ON SA.QST_ID = SQ.QST_ID
+          LEFT JOIN SURVEY_ANSWER_OPTION ANO 
+            ON ANO.ANSW_ID = SA.ANSW_ID                                
+           AND ANO.OPT_ID  = SO.OPT_ID
+         WHERE SP.SV_ID   = #{svId} 
+           AND SQ.ENV_ID IN ('050100', '050300')
+         GROUP BY SP.PT_TITLE
+         		, SQ.QST_CONTENT
+                , SO.OPT_CONTENT
+                , SQ.ENV_ID
+                , SQ.QST_ORDER
+                , SO.OPT_ORDER
+         ORDER BY SQ.QST_ORDER, SO.OPT_ORDER
+	</select>
+    <select id="selectSurveyTextAnswer" parameterType="string" resultType="com.ktdsuniversity.edu.domain.survey.result.vo.SurveyTextAnswerVO">
+    SELECT SP.PT_TITLE
+    	 , SQ.QST_CONTENT
+         , SA.ANSW_TEXT
+      FROM SURVEY_PART SP
+     INNER JOIN SURVEY_QUESTION SQ 
+        ON SQ.PT_ID = SP.PT_ID
+      LEFT OUTER JOIN SURVEY_ANSWER SA   
+        ON SA.QST_ID = SQ.QST_ID
+     WHERE SP.SV_ID = #{svId}       
+       AND SQ.ENV_ID = '050200'
+       AND SA.ANSW_TEXT IS NOT NULL
+     ORDER BY SQ.QST_ORDER ASC 
+    </select>
+    
+    <select id="selectSurveyQuestionInfo"
+        parameterType="string"
+        resultType="com.ktdsuniversity.edu.domain.survey.result.vo.SurveyStatVO">
+
+        SELECT SP.PT_TITLE
+             , SP.PT_ORDER
+             , SQ.QST_ID
+             , SQ.QST_ORDER
+             , SQ.QST_CONTENT
+             , SQ.ENV_ID
+          FROM SURVEY_PART SP
+         INNER JOIN SURVEY_QUESTION SQ
+            ON SQ.PT_ID = SP.PT_ID
+         WHERE SP.SV_ID = #{svId}
+         ORDER BY SP.PT_ORDER
+             , SQ.QST_ORDER
+
+</select>
+    
+</mapper>

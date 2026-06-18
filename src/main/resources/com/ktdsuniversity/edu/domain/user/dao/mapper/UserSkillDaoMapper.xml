@@ -1,0 +1,66 @@
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ktdsuniversity.edu.domain.user.dao.UserSkillDao">
+
+    <select id="selectMySkillByUsrId"
+            parameterType="string"
+            resultType="com.ktdsuniversity.edu.domain.user.vo.response.UserSkillResponseDTO">
+        SELECT US.USER_SKILL_ID AS userSkillId
+             , US.USER_SKILL_USE_YEAR as userSkillUseYear
+             , US.SKILL_ID as skillId
+             , U.USR_NAME AS usrName
+             , S.SKILL_NAME AS skillName
+             , E.ENV_NAME AS envSkillLevel
+          FROM USER_SKILL US
+         INNER JOIN "USER" U
+            ON US.USR_ID = U.USR_PK_ID
+         INNER JOIN ENVIRONMENT E
+            ON US.ENV_SKILL_LEVEL = E.ENV_ID
+         INNER JOIN SKILL S
+            ON US.SKILL_ID = S.SKILL_ID
+           AND US.USR_ID =  #{parameter}
+    </select>
+
+    <insert id="insertNewUserSkill"
+            parameterType="com.ktdsuniversity.edu.domain.skill.vo.SkillVO">
+        INSERT INTO USER_SKILL
+        ( USER_SKILL_ID
+        , USR_ID
+        , SKILL_ID
+        , ENV_SKILL_LEVEL
+        , USER_SKILL_USE_YEAR)
+        VALUES
+        ( 'US-' || TO_CHAR(SYSDATE, 'YYYYMMDD-') || LPAD(SEQ_USER_SKILL_PK.NEXTVAL, 6, '0')
+        , #{usrId}
+        , #{skillId}
+        , #{envSkillLevel}
+        , #{userSkillUseYear})
+    </insert>
+
+    <delete id="deleteAllUserSkillByUsrId"
+            parameterType="string">
+        DELETE
+          FROM USER_SKILL
+         WHERE USR_ID = #{parameter}
+    </delete>
+
+<!--    List<SkillStatsVO> selectSkillStatsForAi();-->
+    <select id="selectSkillStatsForAi"
+            resultType="com.ktdsuniversity.edu.domain.analysis.admin.vo.SkillStatsVO">
+        SELECT S.SKILL_NAME AS skillName
+             , COUNT(US.USER_SKILL_ID) AS userCount
+             , ROUND(AVG(US.USER_SKILL_USE_YEAR), 1) AS avgUseYear
+             , (SELECT E2.ENV_NAME
+                  FROM ENVIRONMENT E2
+                 WHERE E2.ENV_ID = (SELECT US2.ENV_SKILL_LEVEL
+                                      FROM USER_SKILL US2
+                                     WHERE US2.SKILL_ID = US.SKILL_ID
+                                     GROUP BY US2.ENV_SKILL_LEVEL
+                                     ORDER BY COUNT(*) DESC
+                                     FETCH FIRST 1 ROWS ONLY)) AS avgSkillLevel
+          FROM USER_SKILL US
+          LEFT JOIN SKILL S
+            ON US.SKILL_ID = S.SKILL_ID
+         GROUP BY S.SKILL_NAME, US.SKILL_ID
+         ORDER BY userCount DESC
+    </select>
+</mapper>

@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+    PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.ktdsuniversity.edu.domain.answer.dao.AnswerDao">
+
+	<insert id="insertNewAnswer" parameterType="com.ktdsuniversity.edu.domain.answer.vo.request.AnswerWriteVO">
+	
+		<selectKey order="BEFORE"
+				   resultType="string"
+				   keyProperty="ansId">
+			SELECT 'AN-' || TO_CHAR(SYSDATE, 'YYYYMMDD-') || LPAD(SEQ_ANS_PK.NEXTVAL, 6, '0')
+			  FROM DUAL
+		</selectKey>
+		INSERT INTO B_TEAM.ANSWER (
+		      ANS_ID
+		    , ANS_CONTENT
+		    , ANS_NAME
+		    , USR_PK_ID
+            , ADM_PK_ID
+		    , FILE_GROUP_ID
+		    , QNA_ID
+		    , TOP_ANS_ID
+            , ANS_CREATE_DATE
+		) VALUES (
+		      #{ansId}
+		    , #{ansContent}
+		    , #{ansName}
+		    , #{usrPkId}
+            , #{admPkId}
+		    , #{fileGroupId}
+		    , #{qnaId}
+		    , #{topAnsId}
+            , SYSDATE
+		)
+	</insert>
+
+	<select id="selectAnswerbyAnsId"
+			parameterType="string"
+			resultType="com.ktdsuniversity.edu.domain.answer.vo.AnswerVO">
+		SELECT ANS_ID
+		     , ANS_CONTENT
+		     , ANS_NAME
+		     , USR_PK_ID
+		     , FILE_GROUP_ID
+		     , QNA_ID
+		     , TOP_ANS_ID
+		  FROM B_TEAM.ANSWER
+		 WHERE ANS_ID = #{ansId}
+	</select>
+    
+    <resultMap id="AnswerMap" type="com.ktdsuniversity.edu.domain.answer.vo.AnswerVO" autoMapping="true">
+        <id column="ANS_ID" property="ansId" />
+        <collection property="fileList" javaType="list" ofType="com.ktdsuniversity.edu.domain.file.vo.FileVO" autoMapping="true">
+            <id column="FILE_ID" property="fileId" />
+        </collection>
+    </resultMap>
+
+    <select id="selectAnswerByQnaIdList"
+            parameterType="string"
+            resultMap="AnswerMap">
+        SELECT A.ANS_ID
+             , A.ANS_CONTENT
+             , A.ANS_NAME
+             , A.USR_PK_ID
+             , A.ADM_PK_ID
+             , A.FILE_GROUP_ID
+             , A.QNA_ID
+             , A.TOP_ANS_ID
+             , TO_CHAR(A.ANS_CREATE_DATE, 'YYYY-MM-DD') AS "ansCreateDate"
+             , CASE 
+               WHEN A.ADM_PK_ID IS NOT NULL
+               THEN 'ADMIN' 
+               ELSE 'USER' 
+               END AS "writeRole"
+             , F.FILE_ID
+             , F.FILE_NAME
+             , F.FILE_SIZE
+             , F.FILE_PATH
+             , F.FILE_GROUP_ID
+          FROM B_TEAM.ANSWER A
+          LEFT JOIN B_TEAM."FILE" F ON A.FILE_GROUP_ID = F.FILE_GROUP_ID
+         WHERE A.QNA_ID = #{qnaId}
+         START WITH A.TOP_ANS_ID IS NULL
+       CONNECT BY PRIOR A.ANS_ID = A.TOP_ANS_ID
+         ORDER SIBLINGS BY A.ANS_ID ASC
+    </select>
+    
+    <select id="selectAnswerCount"
+            resultType="_int"
+            parameterType="string">
+       SELECT COUNT(ANS_ID)
+         FROM ANSWER
+        WHERE QNA_ID = #{_parameter}
+          AND ADM_PK_ID IS NOT NULL
+    </select>
+</mapper>

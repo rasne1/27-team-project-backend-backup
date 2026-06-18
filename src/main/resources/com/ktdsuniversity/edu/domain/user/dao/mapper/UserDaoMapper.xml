@@ -1,0 +1,602 @@
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ktdsuniversity.edu.domain.user.dao.UserDao">
+
+  <resultMap id="UserVOMap"
+             type="com.ktdsuniversity.edu.domain.user.vo.UserVO"
+             autoMapping="true">
+    <id column="USR_PK_ID" property="usrPkId"/>
+
+    <association property="usrStatus"
+                 javaType="com.ktdsuniversity.edu.domain.environment.vo.EnvironmentVO"
+                 autoMapping="true">
+      <id column="ENV_ID" property="envId"/>
+    </association>
+  </resultMap>
+
+  <sql id="accountSearchWhere">
+    <where>
+      <if test="usrId != null and usrId != ''">
+        AND M.USR_ID LIKE '%' || #{usrId} || '%'
+      </if>
+      <if test="usrCompanyName != null and usrCompanyName != ''">
+        AND M.USR_COMPANY_NAME LIKE '%' || #{usrCompanyName} || '%'
+      </if>
+      <if test="usrName != null and usrName != ''">
+        AND M.USR_NAME LIKE '%' || REPLACE(#{usrName}, '*', '_') || '%'
+      </if>
+      <if test="usrEmail != null and usrEmail != ''">
+        AND M.USR_EMAIL LIKE '%' || REPLACE(#{usrEmail}, '*', '_') || '%'
+      </if>
+      <if test="startDate != null and startDate != ''">
+        AND M.USR_REGIST_DATE >= TO_DATE(#{startDate}, 'YYYY-MM-DD')
+      </if>
+      <if test="endDate != null and endDate != ''">
+        AND M.USR_REGIST_DATE <![CDATA[ < ]]> TO_DATE(#{endDate}, 'YYYY-MM-DD') + 1
+      </if>
+      <choose>
+        <when test="withdrawUserFilter == 'ONLY'">
+          AND M.USR_STATUS = '030200'
+        </when>
+        <when test="withdrawUserFilter == null or withdrawUserFilter == '' or withdrawUserFilter == 'EXCLUDE'">
+          AND M.USR_STATUS != '030200'
+        </when>
+      </choose>
+    </where>
+  </sql>
+
+  <!-- 재현 -->
+  <insert id="insertUser"
+          parameterType="com.ktdsuniversity.edu.domain.user.vo.request.RegistVO">
+    INSERT INTO "USER"
+         ( USR_PK_ID
+         , USR_ID
+         , USR_EMAIL
+         , USR_NAME
+         , USR_PASSWORD
+         , USR_COMPANY_NAME
+         , USR_REGIST_DATE
+         , USR_LATEST_PASSWORD_CHANGE_DATE
+         , FILE_GROUP_ID
+         , ENV_ROLE_ID )
+    VALUES
+         ( 'UR-' || TO_CHAR(SYSDATE, 'YYYYMMDD-') || LPAD(SEQ_USR_PK.NEXTVAL, 6, '0')
+         , #{usrId}
+         , #{usrEmail}
+         , #{usrName}
+         , #{usrPassword}
+         , #{usrCompanyName}
+         , TO_CHAR(SYSDATE, 'YYYY-MM-DD')
+         , TO_CHAR(SYSDATE, 'YYYY-MM-DD')
+         , #{fileGroupId}
+         , #{role})
+  </insert>
+
+  <select id="selectUserIdById"
+          parameterType="string"
+          resultType="_int">
+    SELECT COUNT(USR_ID)
+      FROM "USER"
+     WHERE USR_ID = #{_parameter}
+  </select>
+
+  <select id="selectUserEmailByEmail"
+          parameterType="string"
+          resultType="_int">
+    SELECT COUNT(USR_EMAIL)
+      FROM "USER"
+     WHERE USR_STATUS = '030100'
+       AND USR_EMAIL = #{_parameter}
+  </select>
+
+  <select id="selectAllUser"
+          resultMap="UserVOMap">
+    SELECT U.USR_ID
+         , U.USR_EMAIL
+         , U.USR_NAME
+         , U.USR_PASSWORD
+         , U.USR_COMPANY_NAME
+         , U.USR_REGIST_DATE
+         , U.USR_MODIFY_DATE
+         , U.USR_LATEST_PASSWORD_CHANGE_DATE
+         , U.USR_LOGIN_DATE
+         , U.USR_LATEST_LOGIN_IP
+         , U.USR_LOGIN_FAIL_COUNT
+         , U.USR_LATEST_LOGIN_FAIL_DATE
+         , U.USR_BLOCK_YN
+         , U.FILE_GROUP_ID
+         , U.ENV_ROLE_ID
+         , U.USR_STATUS
+         , U.USR_PK_ID
+         , U.USR_DEL_REASON
+         , U.USR_DEL_DATE
+         , U.USR_MODIFY_ID
+         , E.ENV_ID
+         , E.ENV_NAME
+      FROM "USER" U
+     INNER JOIN ENVIRONMENT E
+        ON U.USR_STATUS = E.ENV_ID
+  </select>
+
+  <!-- 범근 -->
+  <select id="selectAllUserByFilter"
+          parameterType="com.ktdsuniversity.edu.domain.user.vo.request.SearchVO"
+          resultMap="UserVOMap">
+    SELECT P.USR_PK_ID
+         , P.USR_ID
+         , P.USR_EMAIL
+         , P.USR_NAME
+         , P.USR_COMPANY_NAME
+         , TO_CHAR(P.USR_REGIST_DATE, 'YYYY-MM-DD') AS USR_REGIST_DATE
+         , TO_CHAR(P.USR_MODIFY_DATE, 'YYYY-MM-DD') AS USR_MODIFY_DATE
+         , P.USR_MODIFY_ID
+         , P.USR_MODIFY_NAME
+         , P.FILE_GROUP_ID
+         , P.ENV_ROLE_ID
+         , P.USR_STATUS AS ENV_ID
+         , P.ENV_NAME
+      FROM ( SELECT ROW_NUMBER() OVER ( ORDER BY M.USR_COMPANY_NAME ASC
+                                               , M.USR_ID ASC ) AS RNUM
+           , M.*
+        FROM ( SELECT U.USR_PK_ID
+                    , U.USR_ID
+                    , U.USR_EMAIL
+                    , U.USR_NAME
+                    , U.USR_COMPANY_NAME
+                    , U.USR_REGIST_DATE
+                    , U.USR_MODIFY_DATE
+                    , U.USR_MODIFY_ID
+                    , COALESCE(MA.ADM_NAME, MAPK.ADM_NAME, MU.USR_NAME, MUPK.USR_NAME ) AS USR_MODIFY_NAME
+                    , U.FILE_GROUP_ID
+                    , U.ENV_ROLE_ID
+                    , U.USR_STATUS
+                    , E.ENV_NAME
+                 FROM B_TEAM."USER" U
+                 LEFT JOIN B_TEAM.ADMIN MA
+                   ON U.USR_MODIFY_ID = MA.ADM_ID
+                 LEFT JOIN B_TEAM.ADMIN MAPK
+                   ON U.USR_MODIFY_ID = MAPK.ADM_PK_ID
+                 LEFT JOIN B_TEAM."USER" MU
+                   ON U.USR_MODIFY_ID = MU.USR_ID
+                 LEFT JOIN B_TEAM."USER" MUPK
+                   ON U.USR_MODIFY_ID = MUPK.USR_PK_ID
+                 LEFT JOIN B_TEAM.ENVIRONMENT E
+                   ON U.USR_STATUS = E.ENV_ID
+                   AND E.ENV_PARENT_ID = '030000' ) M
+      <include refid="accountSearchWhere"/>
+             ) P
+         WHERE P.RNUM BETWEEN #{startRow} + 1 AND #{startRow} + #{pageSize}
+         ORDER BY P.RNUM
+  </select>
+
+  <select id="selectUserCount"
+          parameterType="com.ktdsuniversity.edu.domain.user.vo.request.SearchVO"
+          resultType="_int">
+    SELECT COUNT(*)
+      FROM B_TEAM."USER" M
+    <include refid="accountSearchWhere"/>
+  </select>
+
+  <select id="selectMyUserInfo"
+          parameterType="string"
+          resultType="com.ktdsuniversity.edu.domain.user.vo.UserVO">
+    SELECT U.USR_PK_ID
+         , U.USR_ID
+         , U.USR_EMAIL
+         , U.USR_NAME
+         , U.USR_COMPANY_NAME
+         , TO_CHAR(U.USR_REGIST_DATE, 'YYYY-MM-DD') AS USR_REGIST_DATE
+         , TO_CHAR(U.USR_MODIFY_DATE, 'YYYY-MM-DD') AS USR_MODIFY_DATE
+         , U.FILE_GROUP_ID
+         , U.ENV_ROLE_ID
+         , U.USR_STATUS
+      FROM B_TEAM."USER" U
+      LEFT JOIN B_TEAM.ENVIRONMENT E
+        ON U.USR_STATUS = E.ENV_ID
+       AND E.ENV_PARENT_ID = '030000'
+     WHERE U.USR_ID = #{_parameter}
+       AND U.USR_STATUS = '030100'
+  </select>
+
+  <update id="increaseMyPageFailCountById" parameterType="string">
+    UPDATE B_TEAM."USER"
+       SET USR_MYPAGE_FAIL_COUNT = LEAST(USR_MYPAGE_FAIL_COUNT + 1, 5)
+         , USR_LOGIN_EXPIRE_DATE = CASE
+                                     WHEN USR_MYPAGE_FAIL_COUNT + 1 >= 5
+                                      AND USR_LOGIN_EXPIRE_DATE IS NULL
+                                     THEN SYSDATE + (30 / 1440)
+                                     ELSE USR_LOGIN_EXPIRE_DATE
+                                   END
+     WHERE USR_ID = #{usrId}
+  </update>
+  
+  <select id="selectMyPageFailCountById"
+          parameterType="string"
+          resultType="_int">
+    SELECT USR_MYPAGE_FAIL_COUNT
+      FROM B_TEAM."USER"
+     WHERE USR_ID = #{usrId}
+  </select>
+
+  <select id="selectMySurveyHistory"
+          parameterType="string"
+          resultType="com.ktdsuniversity.edu.domain.survey.info.vo.SurveyInfoVO">
+    SELECT SI.SV_Id
+         , SI.SV_TITLE
+         , SI.ENV_ID
+         , TO_CHAR(SI.SV_START_DATE, 'YYYY-MM-DD') AS SV_START_DATE
+         , TO_CHAR(SI.SV_END_DATE, 'YYYY-MM-DD') AS SV_END_DATE
+      FROM B_TEAM.SURVEY_TARGET ST
+     INNER JOIN B_TEAM.SURVEY_INFO SI
+        ON SI.SV_ID = ST.SV_ID
+     WHERE ST.USR_ID = #{_parameter}
+       AND ST.TRGT_YN = 'Y'
+     ORDER BY SI.SV_END_DATE DESC
+            , SI.SV_START_DATE DESC
+  </select>
+
+  <update id="updateMyUserInfo"
+          parameterType="com.ktdsuniversity.edu.domain.user.vo.request.UpdateMyInfoVO">
+    UPDATE "USER"
+       SET USR_NAME = #{usrName}
+         , USR_COMPANY_NAME = #{usrCompanyName}
+         , USR_MODIFY_DATE = TO_CHAR(SYSDATE, 'YYYY-MM-DD')
+         , USR_MODIFY_ID = #{usrId}
+     WHERE USR_ID = #{usrId}
+       AND USR_STATUS = '030100'
+  </update>
+
+  <select id="selectUserInfo"
+          parameterType="string"
+          resultMap="UserVOMap">
+    SELECT U.USR_PK_ID
+         , U.USR_ID
+         , U.USR_EMAIL
+         , U.USR_NAME
+         , U.USR_COMPANY_NAME
+         , TO_CHAR(USR_REGIST_DATE, 'YYYY-MM-DD') AS USR_REGIST_DATE
+         , TO_CHAR(USR_MODIFY_DATE, 'YYYY-MM-DD') AS USR_MODIFY_DATE
+         , U.FILE_GROUP_ID
+         , U.ENV_ROLE_ID
+         , U.USR_STATUS
+         , U.USR_DEL_REASON
+         , TO_CHAR(USR_DEL_DATE, 'YYYY-MM-DD') AS USR_DEL_DATE
+         , E.ENV_ID
+         , E.ENV_NAME
+      FROM B_TEAM."USER" U
+     INNER JOIN ENVIRONMENT E
+        ON U.USR_STATUS = E.ENV_ID
+       AND E.ENV_PARENT_ID = '030000'
+     WHERE U.USR_PK_ID = #{usrPkId}
+  </select>
+
+  <update id="deleteUser"
+          parameterType="com.ktdsuniversity.edu.domain.user.vo.request.DeleteUserVO">
+    UPDATE B_TEAM."USER"
+       SET USR_STATUS = '030200'
+         , USR_MODIFY_DATE = TO_CHAR(SYSDATE, 'YYYY-MM-DD')
+         , USR_MODIFY_ID = #{usrModifyId}
+         , USR_ID = ''
+         , USR_NAME = ''
+         , USR_EMAIL = ''
+         , USR_PASSWORD = ''
+         , USR_DEL_REASON = #{usrDelReason}
+         , USR_DEL_DATE = TO_CHAR(SYSDATE, 'YYYY-MM-DD')
+     WHERE USR_PK_ID = #{usrPkId}
+       AND USR_STATUS = '030100'
+  </update>
+
+  <select id="selectPasswordChangeHistory"
+          parameterType="string"
+          resultType="com.ktdsuniversity.edu.domain.user.vo.PasswordChangeHistoryVO">
+    SELECT PCH_ID
+         , USR_PK_ID
+         , PCH_REASON
+         , PCH_EDITOR
+         , TO_CHAR(PCH_DATE, 'YYYY-MM-DD') AS PCH_DATE
+      FROM B_TEAM.PASSWORD_CHANGE_HISTORY
+     WHERE USR_PK_ID = #{_parameter}
+     ORDER BY PCH_DATE DESC
+  </select>
+
+  <update id="updatePassword"
+          parameterType="com.ktdsuniversity.edu.domain.user.vo.request.UpdatePasswordVO">
+    UPDATE B_TEAM."USER"
+       SET USR_PASSWORD = #{usrPassword}
+         , USR_IS_PASSWORD_RESET = 'Y'
+         , USR_LATEST_PASSWORD_CHANGE_DATE = SYSDATE
+         , USR_MODIFY_DATE = SYSDATE
+         , USR_MODIFY_ID = #{pchEditor}
+     WHERE USR_PK_ID = #{usrPkId}
+       AND USR_STATUS = '030100'
+  </update>
+
+  <update id="updateMyPassword"
+          parameterType="com.ktdsuniversity.edu.domain.user.vo.request.UpdateMyPasswordVO">
+    UPDATE B_TEAM."USER"
+       SET USR_PASSWORD = #{newPassword}
+         , USR_IS_PASSWORD_RESET = 'N'
+         , USR_LATEST_PASSWORD_CHANGE_DATE = SYSDATE
+         , USR_MODIFY_DATE = SYSDATE
+         , USR_MODIFY_ID = #{usrId}
+     WHERE USR_ID = #{usrId}
+       AND USR_STATUS = '030100'
+  </update>
+
+  <insert id="insertPasswordChangeHistory"
+          parameterType="com.ktdsuniversity.edu.domain.user.vo.request.UpdatePasswordVO">
+    INSERT INTO B_TEAM.PASSWORD_CHANGE_HISTORY
+         ( PCH_ID
+         , USR_PK_ID
+         , PCH_REASON
+         , PCH_DATE
+         , PCH_EDITOR )
+    VALUES
+         ( 'PC-' || TO_CHAR(SYSDATE, 'YYYYMMDD-') || LPAD(B_TEAM.SEQ_PC_PK.NEXTVAL, 6, '0')
+         , #{usrPkId}
+         , #{pchReason}
+         , SYSDATE
+         , #{pchEditor} )
+  </insert>
+
+  <update id="updateMyEmail"
+          parameterType="com.ktdsuniversity.edu.domain.user.vo.request.UpdateMyEmailVO">
+    UPDATE B_TEAM."USER"
+       SET USR_EMAIL = #{usrEmail}
+         , USR_MODIFY_DATE = SYSDATE
+         , USR_MODIFY_ID = #{usrId}
+     WHERE USR_ID = #{usrId}
+       AND USR_STATUS = '030100'
+  </update>
+
+  <!-- 태완 -->
+  <select id="selectUserById"
+          parameterType="string"
+          resultType="com.ktdsuniversity.edu.domain.user.vo.UserVO">
+    SELECT USR_PK_ID
+         , USR_ID
+         , USR_EMAIL
+         , USR_NAME
+         , USR_PASSWORD
+         , USR_COMPANY_NAME
+         , TO_CHAR(USR_REGIST_DATE, 'YYYY-MM-DD') AS USR_REGIST_DATE
+         , TO_CHAR(USR_MODIFY_DATE, 'YYYY-MM-DD') AS USR_MODIFY_DATE
+         , TO_CHAR(USR_LATEST_PASSWORD_CHANGE_DATE, 'YYYY-MM-DD') AS USR_LATEST_PASSWORD_CHANGE_DATE
+         , TO_CHAR(USR_LOGIN_DATE, 'YYYY-MM-DD') AS USR_LOGIN_DATE
+         , USR_LATEST_LOGIN_IP
+         , USR_LOGIN_FAIL_COUNT
+         , TO_CHAR(USR_LATEST_LOGIN_FAIL_DATE, 'YYYY-MM-DD HH24:MI:SS') AS USR_LATEST_LOGIN_FAIL_DATE
+         , USR_BLOCK_YN
+         , FILE_GROUP_ID
+         , USR_STATUS
+         , USR_IS_PASSWORD_RESET
+         , USR_LOGIN_EXPIRE_DATE
+      FROM B_TEAM."USER"
+     WHERE USR_ID = #{_parameter}
+  </select>
+
+  <select id="selectUserRolesById"
+          parameterType="string"
+          resultType="string">
+    SELECT ROLE_ID
+      FROM ROLES
+     START WITH ROLE_ID = ( SELECT ENV_ROLE_ID
+                              FROM B_TEAM."USER"
+                             WHERE USR_ID = #{_parameter} )
+   CONNECT BY PRIOR ROLE_ID = TOP_ROLE_ID
+  </select>
+
+  <select id="selectIpInfoByIp"
+          parameterType="string"
+          resultType="com.ktdsuniversity.edu.domain.user.vo.IpVO">
+    SELECT IP_IP
+         , IP_LOGIN_FAIL_COUNT
+         , IP_LOGIN_BLOCK_YN
+         , IP_LOGIN_FAIL_DATE
+         , IP_PASSWORD_FIND_FAIL_COUNT
+         , IP_PASSWORD_FIND_BLOCK_YN
+         , IP_PASSWORD_FIND_FAIL_DATE
+      FROM IP
+     WHERE IP_IP = #{clientIp}
+  </select>
+
+  <update id="resetIpFailCountByIp"
+          parameterType="string">
+    UPDATE IP
+       SET IP_LOGIN_FAIL_COUNT = 0
+         , IP_LOGIN_BLOCK_YN = 'N'
+         , IP_LOGIN_FAIL_DATE = SYSDATE
+     WHERE IP_IP = #{clientIp}
+  </update>
+
+  <update id="resetUserFailCountById">
+    UPDATE B_TEAM."USER"
+       SET USR_LOGIN_DATE = SYSDATE
+         , USR_LATEST_LOGIN_IP = #{clientIp}
+         , USR_LOGIN_FAIL_COUNT = 0
+         , USR_MYPAGE_FAIL_COUNT = 0
+     WHERE USR_ID = #{usrId}
+  </update>
+
+  <update id="increaseUserFailCountById"
+          parameterType="string">
+    UPDATE B_TEAM."USER"
+       SET USR_LOGIN_FAIL_COUNT = USR_LOGIN_FAIL_COUNT + 1
+         , USR_LATEST_LOGIN_FAIL_DATE = SYSDATE
+     WHERE USR_ID = #{usrId}
+  </update>
+
+  <update id="updateUserBlockStateById"
+          parameterType="string">
+    UPDATE B_TEAM."USER"
+       SET USR_BLOCK_YN = 'Y'
+     WHERE USR_ID = #{usrId}
+  </update>
+
+  <insert id="insertInitialLoginFailIpInfoByIp"
+          parameterType="string">
+    INSERT INTO IP
+         ( IP_IP
+         , IP_LOGIN_FAIL_COUNT
+         , IP_LOGIN_BLOCK_YN
+         , IP_LOGIN_FAIL_DATE
+         , IP_PASSWORD_FIND_FAIL_COUNT
+         , IP_PASSWORD_FIND_BLOCK_YN )
+    VALUES
+         ( #{clientIp}
+         , 1
+         , 'N'
+         , SYSDATE
+         , 0
+         , 'N' )
+  </insert>
+  
+  <update id="updateIpBlockTimeByIp"
+          parameterType="string">
+    UPDATE IP
+       SET IP_LOGIN_FAIL_DATE = SYSDATE
+     WHERE IP_IP = #{clientIp}
+  </update>
+
+  <update id="updateStateToBlockByIp">
+    UPDATE IP
+       SET IP_LOGIN_FAIL_COUNT = #{newFailCount}
+         , IP_LOGIN_BLOCK_YN = 'Y'
+         , IP_LOGIN_FAIL_DATE = SYSDATE
+     WHERE IP_IP = #{clientIp}
+  </update>
+
+  <select id="findIdByIdInfo"
+          parameterType="com.ktdsuniversity.edu.domain.user.vo.request.FindIdRequestVO"
+          resultType="string">
+    SELECT USR_ID
+      FROM B_TEAM."USER"
+     WHERE USR_COMPANY_NAME = #{usrCompanyName}
+       AND USR_NAME = #{usrName}
+       AND USR_EMAIL = #{usrEmail}
+  </select>
+
+  <select id="findPwdByPwdInfo"
+          parameterType="com.ktdsuniversity.edu.domain.user.vo.request.FindPasswordRequestVO"
+          resultType="string">
+    SELECT USR_PK_ID
+      FROM B_TEAM."USER"
+     WHERE USR_COMPANY_NAME = #{usrCompanyName}
+       AND USR_NAME = #{usrName}
+       AND USR_EMAIL = #{usrEmail}
+       AND USR_ID = #{usrId}
+  </select>
+
+  <update id="updateIpFailCountByIp">
+    UPDATE IP
+       SET IP_LOGIN_FAIL_COUNT = #{newFailCount}
+         , IP_LOGIN_FAIL_DATE = SYSDATE
+     WHERE IP_IP = #{clientIp}
+  </update>
+
+  <update id="updateUserPasswordAndResetFailCount">
+    UPDATE B_TEAM."USER"
+       SET USR_PASSWORD = #{encPassword}
+         , USR_LOGIN_FAIL_COUNT = 0
+         , USR_IS_PASSWORD_RESET = 'N'
+         , USR_LATEST_PASSWORD_CHANGE_DATE = SYSDATE
+     WHERE USR_PK_ID = #{usrPkId}
+  </update>
+
+  <update id="resetFindPwdIpFailCountByIp">
+    UPDATE IP
+       SET IP_PASSWORD_FIND_FAIL_COUNT = 0
+         , IP_PASSWORD_FIND_BLOCK_YN = 'N'
+     WHERE IP_IP = #{clientIp}
+  </update>
+
+  <insert id="insertSMTP">
+    INSERT INTO SMTP
+         ( SMTP_TOKEN
+         , USR_PK_ID
+         , SMTP_EXPIRE_DATE
+         , SMTP_USE_YN )
+    VALUES
+         ( #{token}
+         , #{usrPkId}
+         , SYSDATE + 5
+         , 'N' )
+  </insert>
+
+  <insert id="insertInitialPwdFindFailIpInfoByIp">
+    INSERT INTO IP
+         ( IP_IP
+         , IP_LOGIN_FAIL_COUNT
+         , IP_LOGIN_BLOCK_YN
+         , IP_PASSWORD_FIND_FAIL_COUNT
+         , IP_PASSWORD_FIND_FAIL_DATE
+         , IP_PASSWORD_FIND_BLOCK_YN )
+    VALUES
+         ( #{clientIp}
+         , 0
+         , 'N'
+         , 1
+         , SYSDATE
+         , 'N' )
+  </insert>
+
+  <update id="updateStateToFindPwdBlockByIp">
+    UPDATE IP
+       SET IP_PASSWORD_FIND_FAIL_COUNT = #{newFailCount}
+         , IP_PASSWORD_FIND_FAIL_DATE = SYSDATE
+         , IP_PASSWORD_FIND_BLOCK_YN = 'Y'
+     WHERE IP_IP = #{clientIp}
+  </update>
+
+  <update id="updateFindPwdIpFailCountByIp">
+    UPDATE IP
+       SET IP_PASSWORD_FIND_FAIL_COUNT = #{newFailCount}
+         , IP_PASSWORD_FIND_FAIL_DATE = SYSDATE
+     WHERE IP_IP = #{clientIp}
+  </update>
+  
+  <select id="selectUserLoginInfoById"
+          resultType="com.ktdsuniversity.edu.domain.user.vo.response.UserLoginInfoVO">
+    SELECT u.USR_NAME
+         , u.USR_COMPANY_NAME
+         , f.FILE_PATH
+         , f.FILE_EXTENSION
+      FROM B_TEAM."USER" u
+      LEFT OUTER JOIN FILE_GROUP fg ON u.FILE_GROUP_ID = fg.FILE_GROUP_ID
+      LEFT OUTER JOIN B_TEAM."FILE" f ON fg.FILE_GROUP_ID = f.FILE_GROUP_ID
+     WHERE u.USR_ID = #{usrId}
+  </select>
+
+  <!-- 현종 -->
+  <select id="selectQuestionUserById"
+          resultType="com.ktdsuniversity.edu.domain.user.vo.response.QuestionUserVO">
+    SELECT USR_NAME
+         , USR_COMPANY_NAME
+         , USR_PK_ID
+         , USR_EMAIL
+      FROM B_TEAM."USER"
+     WHERE USR_ID = #{usrId}
+        OR USR_PK_ID = #{usrPkId}
+  </select>
+  
+  <!-- 동훈 -->
+  <select id="selectAllUserEmail" resultType="string">
+    SELECT USR_EMAIL
+      FROM "USER"
+     WHERE USR_EMAIL IS NOT NULL
+       AND USR_STATUS = 'ACTIVE'
+       AND USR_BLOCK_YN = 'N'
+  </select>
+
+  <select id="selectEmailListByUserIds" parameterType="list" resultType="string">
+    SELECT USR_EMAIL
+      FROM "USER"
+     WHERE USR_ID IN
+    <foreach collection="list" item="usrId" open="(" separator="," close=")">
+        #{usrId}
+    </foreach>
+       AND USR_EMAIL IS NOT NULL
+       AND USR_STATUS = '030100'
+       AND USR_BLOCK_YN = 'N'
+  </select>
+  
+</mapper>

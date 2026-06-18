@@ -1,0 +1,175 @@
+<!DOCTYPE mapper
+    PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+    <mapper namespace="com.ktdsuniversity.edu.domain.faq.dao.FaqDao">
+    
+    
+    <select id="selectFaqByCategory" parameterType="com.ktdsuniversity.edu.domain.faq.vo.request.FaqSearchVO"
+             resultType="com.ktdsuniversity.edu.domain.faq.vo.request.FaqSearchVO">
+      SELECT FQ_ID,
+             ENV_ID,
+             FQ_QUESTION,
+             FQ_ANSWER,
+             FQ_DISPLAY_YN
+        FROM FAQ 
+       WHERE ENV_ID = #{envId}
+         AND FQ_DISPLAY_YN = 'Y'
+       ORDER BY FQ_ID DESC
+      OFFSET #{startRow} ROWS
+       FETCH NEXT #{pageSize} ROWS ONLY
+    </select>
+    
+    <select id="selectFaqCount"
+        parameterType="com.ktdsuniversity.edu.domain.faq.vo.request.FaqSearchVO"
+        resultType="int">
+
+      SELECT COUNT(*)
+        FROM FAQ
+       WHERE ENV_ID = #{envId}
+         AND FQ_DISPLAY_YN = 'Y'
+
+    </select>
+    
+    <select id="selectFaqAdminCount"
+            parameterType="com.ktdsuniversity.edu.domain.faq.vo.request.FaqSearchVO"
+            resultType="int">
+    
+     SELECT COUNT(*)
+       FROM FAQ
+      WHERE ENV_ID = #{envId}
+    
+    </select>
+    
+    <select id="selectAdminFaqByCategory" parameterType="com.ktdsuniversity.edu.domain.faq.vo.request.FaqSearchVO"
+             resultType="com.ktdsuniversity.edu.domain.faq.vo.request.FaqSearchVO">
+      SELECT FQ_ID,
+             ENV_ID,
+             FQ_QUESTION,
+             FQ_ANSWER,
+             FQ_DISPLAY_YN
+        FROM FAQ 
+       WHERE ENV_ID = #{envId}
+       ORDER BY FQ_ID DESC
+      OFFSET #{startRow} ROWS
+       FETCH NEXT #{pageSize} ROWS ONLY
+    </select>
+    
+    <select id="findAdminAllList"
+        parameterType="string"
+        resultType="com.ktdsuniversity.edu.domain.faq.vo.request.FaqSearchVO">
+
+      SELECT FQ_ID,
+             ENV_ID,
+             FQ_QUESTION,
+             FQ_ANSWER,
+             FQ_DISPLAY_YN
+        FROM FAQ
+       WHERE ENV_ID = #{envId}
+       ORDER BY FQ_ID DESC
+    
+    </select>
+    
+    
+    <select id="findAllList" parameterType="string" resultType="com.ktdsuniversity.edu.domain.faq.vo.request.FaqSearchVO">
+      SELECT FQ_ID,
+             ENV_ID,
+             FQ_QUESTION,
+             FQ_ANSWER
+        FROM FAQ
+       WHERE FQ_DISPLAY_YN = 'Y'
+    </select>
+    
+    
+    <update id="updateFaqDisplay">
+      UPDATE FAQ
+         SET FQ_DISPLAY_YN =
+        CASE
+             WHEN FQ_DISPLAY_YN = 'Y' THEN 'N'
+             ELSE 'Y'
+         END
+       WHERE FQ_ID = #{faqId}
+    </update>
+    
+    <insert id="insertAdminFaq" parameterType="com.ktdsuniversity.edu.domain.faq.vo.request.FaqWriteVO">
+      INSERT INTO FAQ 
+            (FQ_ID,
+             ENV_ID,
+             FQ_QUESTION,
+             FQ_ANSWER,
+             FQ_DISPLAY_YN)
+             VALUES('FQ-' || TO_CHAR(SYSDATE, 'YYYYMMDD-') || LPAD(SEQ_FQ_PK.NEXTVAL,6,'0'),
+             #{envId},
+             #{fqQuestion},
+             #{fqAnswer},
+             'N')
+    </insert>
+    <update id="updateAdminFaqById" parameterType="com.ktdsuniversity.edu.domain.faq.vo.request.FaqUpdateVO">
+      UPDATE FAQ 
+         SET FQ_QUESTION=#{fqQuestion},
+             FQ_ANSWER=#{fqAnswer},
+             ENV_ID=#{envId}
+       WHERE FQ_ID=#{fqId}
+    </update>
+    
+    <delete id="deleteFaqById" parameterType="string">
+      DELETE 
+        FROM FAQ 
+       WHERE FQ_ID=#{fqId}
+    </delete>
+
+    
+     <select id="selectCategory" parameterType="string" resultType="com.ktdsuniversity.edu.domain.environment.vo.EnvironmentVO">
+      SELECT ENV_ID          AS envId,
+           ENV_NAME        AS envName,
+           ENV_PARENT_ID   AS envParentId,
+           USR_CREATE_ID   AS envCreateId,
+           ENV_CREATE_DATE AS envCreateDate,
+           USR_MODIFY_ID   AS envModifyId,
+           ENV_MODIFY_DATE AS envModifyDate,
+           ENV_ORDER       AS envOrder
+      FROM ENVIRONMENT
+     WHERE ENV_PARENT_ID = #{envParentId}
+     ORDER BY ENV_ORDER ASC
+     
+    </select>
+    
+    <select id="isCategoryDuplicated" parameterType="string" resultType="int">
+    SELECT CASE
+           WHEN COUNT(*) > 0 THEN 1
+           ELSE 0
+           END
+      FROM B_TEAM.ENVIRONMENT
+     WHERE ENV_ID = #{envId}
+
+</select>
+    
+    <insert id="insertCategory" parameterType="com.ktdsuniversity.edu.domain.environment.vo.EnvironmentVO">
+      INSERT INTO B_TEAM.ENVIRONMENT
+            (ENV_ID,
+             ENV_NAME,
+             ENV_PARENT_ID,
+             USR_CREATE_ID,
+             ENV_CREATE_DATE)
+      VALUES       
+             (#{envId},
+             #{envName},
+             #{envParentId},
+             #{usrCreateId},
+             SYSDATE)
+    </insert>
+    
+    
+    <delete id="deleteCategory" parameterType="string">
+      DELETE FROM ENVIRONMENT
+       WHERE ENV_ID = #{envId}
+   </delete>
+   
+   <delete id="deleteAllFaqByCategory" parameterType="string">
+      DELETE 
+        FROM FAQ 
+       WHERE ENV_ID=#{envId}
+   </delete>
+    
+    
+         
+    </mapper>

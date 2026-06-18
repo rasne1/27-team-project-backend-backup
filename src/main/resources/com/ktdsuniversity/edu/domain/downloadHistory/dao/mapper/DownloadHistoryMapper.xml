@@ -1,0 +1,82 @@
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ktdsuniversity.edu.domain.downloadhistory.dao.DownloadHistoryDao">
+
+  <select id="selectHistoryCount"
+        parameterType="com.ktdsuniversity.edu.domain.downloadhistory.vo.DownloadHistoryVO"
+        resultType="int">
+
+    SELECT COUNT(*)
+      FROM DOWNLOAD_HISTORY H
+     INNER JOIN ADMIN A
+        ON H.ADM_PK_ID = A.ADM_PK_ID
+     WHERE 1 = 1
+       <if test='admId != null and admId != ""'>
+       AND A.ADM_ID LIKE '%' || #{admId} || '%'
+       </if>
+
+       <if test='dhReason != null and dhReason != ""'>
+       AND DH_REASON LIKE '%' || #{dhReason} || '%'
+       </if>
+
+       <if test='startDate != null and startDate != ""'>
+       AND H.DH_DOWNLOAD_DATE >= TO_DATE(#{startDate}, 'YYYY-MM-DD')
+       </if>
+       
+       <if test='endDate != null and endDate != ""'>
+       AND H.DH_DOWNLOAD_DATE <![CDATA[ < ]]> TO_DATE(#{endDate}, 'YYYY-MM-DD') + 1
+       </if>
+
+       <if test='dhType != null and dhType != ""'>
+       AND DH_TYPE LIKE '%' || #{dhType} || '%'
+       </if>
+
+    </select>
+    
+    <select id="selectAllHistoryByFilter" 
+            parameterType="com.ktdsuniversity.edu.domain.downloadhistory.vo.DownloadHistoryVO"
+            resultType="com.ktdsuniversity.edu.domain.downloadhistory.vo.DownloadHistoryVO">
+      SELECT H.ADM_PK_ID
+           , A.ADM_ID
+           , H.DH_REASON
+           , H.DH_TYPE
+           , TO_CHAR(H.DH_DOWNLOAD_DATE, 'YYYY-MM-DD HH24:MI') AS dhDownloadDate
+        FROM DOWNLOAD_HISTORY H
+       INNER JOIN ADMIN A
+          ON H.ADM_PK_ID = A.ADM_PK_ID
+        WHERE 1=1
+         <if test='admId != null and admId != ""'>
+         AND A.ADM_ID LIKE '%' || #{admId} || '%'
+         </if>
+         <if test='dhReason != null and dhReason != ""'>
+         AND H.DH_REASON LIKE '%' || #{dhReason} || '%'
+         </if>
+         <if test='startDate != null and startDate != ""'>
+         AND H.DH_DOWNLOAD_DATE >= TO_DATE(#{startDate}, 'YYYY-MM-DD')
+         </if>
+       
+        <if test='endDate != null and endDate != ""'>
+         AND H.DH_DOWNLOAD_DATE <![CDATA[ < ]]> TO_DATE(#{endDate}, 'YYYY-MM-DD') + 1
+         </if>
+         <if test='dhType != null and dhType != ""'>
+         AND H.DH_TYPE LIKE '%' || #{dhType}|| '%'
+         </if>
+       ORDER BY H.DH_DOWNLOAD_DATE DESC
+      OFFSET #{startRow} ROWS
+       FETCH NEXT #{pageSize} ROWS ONLY
+    </select>
+    
+    <insert id="insertDownloadHistory">
+    INSERT INTO DOWNLOAD_HISTORY 
+           (DH_PK_ID
+         , ADM_PK_ID
+         , DH_REASON
+         , DH_DOWNLOAD_DATE
+         , DH_TYPE)
+    VALUES ('DH-' || TO_CHAR(SYSDATE, 'YYYYMMDD-') || LPAD(SEQ_DH_PK.NEXTVAL,6,'0')
+         , #{admPkId}
+         , #{dhReason}
+         , SYSDATE
+         , #{dhType})
+  </insert>
+  
+</mapper>
